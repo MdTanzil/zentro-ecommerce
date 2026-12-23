@@ -10,11 +10,13 @@ import { defaultSiteContent, type SiteContent } from "./site-content";
  * Two modes, same in-memory shape so every page/route works unchanged:
  * - DATABASE_URL set (Neon/PostgreSQL): the database is the source of truth.
  *   `ensureLoaded()` reloads the whole store from Prisma at the start of
- *   every API request / server page, and `persistStore()` writes the whole
- *   store back in one transaction after a successful mutation. The dataset
- *   is small (one shop), so full load/sync is simple and always consistent
- *   across serverless instances. Order IDs come from the Postgres
- *   autoincrement primary key.
+ *   every API request / server page, and `persistStore()` writes back only
+ *   the rows that changed since that load (diff against a load-time
+ *   snapshot) in one transaction after a successful mutation. Writing the
+ *   whole store every time meant ~200 sequential queries; with the
+ *   function in one region and Neon in another that blew the transaction
+ *   timeout, so persistence must stay diff-based. Order IDs come from the
+ *   Postgres autoincrement primary key.
  * - No DATABASE_URL: seeded in-memory store (local dev / pre-Neon deploy);
  *   data resets on restart, exactly as before.
  */
@@ -329,17 +331,67 @@ async function loadFromDb(db: Db): Promise<void> {
     const n = Number(o.number.replace(/^ZNT/, ""));
     return Number.isFinite(n) ? Math.max(m, n) : m;
   }, 96459780);
+  snapshotBaseline();
 }
 
 /**
- * Write the whole store back to PostgreSQL in one transaction.
- * Orders with seqId <= 0 are new: Postgres assigns the autoincrement ID
- * and it is written back onto the in-memory order object.
- * No-op without DATABASE_URL.
+ * Load-time snapshot used by persistStore() to write only changed rows.
+ * Maps collection name -> row key -> JSON of the row as loaded.
+ */
+type Baseline = Map<string, Map<string, string>>;
+
+function baselineRef(): { current: Baseline | null } {
+  const g = globalThis as unknown as { __zentroBaseline?: { current: Baseline | null } };
+  g.__zentroBaseline ??= { current: null };
+  return g.__zentroBaseline;
+}
+
+function snapshotBaseline(): void {
+  const snap = <T,>(items: T[], key: (item: T) => string) =>
+    new Map(items.map((item) => [key(item), JSON.stringify(item)]));
+  baselineRef().current = new Map<string, Map<string, string>>([
+    ["categories", snap(store.categories, (c) => c.id)],
+    ["brands", snap(store.brands, (b) => b.id)],
+    ["users", snap(store.users, (u) => u.id)],
+    ["products", snap(store.products, (p) => p.id)],
+    ["coupons", snap(store.coupons, (c) => c.id)],
+    ["addresses", snap(store.addresses, (a) => a.id)],
+    ["reviews", snap(store.reviews, (r) => r.id)],
+    ["blogPosts", snap(store.blogPosts, (p) => p.id)],
+    ["supportTickets", snap(store.supportTickets, (t) => t.id)],
+    ["newsletter", snap(store.newsletter, (email) => email)],
+    ["settings", new Map(Object.entries(store.settings))],
+    ["orders", snap(store.orders.filter((o) => o.seqId > 0), (o) => String(o.seqId))],
+  ]);
+}
+
+/** Rows added/changed vs baseline, plus keys deleted since load. */
+function diff<T>(
+  baseline: Baseline | null,
+  collection: string,
+  items: T[],
+  key: (item: T) => string
+): { changed: T[]; deleted: string[] } {
+  const before = baseline?.get(collection);
+  if (!before) return { changed: items, deleted: [] };
+  const changed = items.filter((item) => before.get(key(item)) !== JSON.stringify(item));
+  const currentKeys = new Set(items.map(key));
+  const deleted = [...before.keys()].filter((k) => !currentKeys.has(k));
+  return { changed, deleted };
+}
+
+/**
+ * Write changed rows back to PostgreSQL in one transaction.
+ * Only rows that differ from the load-time snapshot are upserted and only
+ * rows removed since load are deleted — a typical mutation is a handful of
+ * queries, not the whole store. Orders with seqId <= 0 are new: Postgres
+ * assigns the autoincrement ID and it is written back onto the in-memory
+ * order object. No-op without DATABASE_URL.
  */
 export async function persistStore(): Promise<void> {
   const db = await prisma();
   if (!db) return;
+  const baseline = baselineRef().current;
 
   // Brands are referenced by name on products; keep the table in sync.
   const brandByName = new Map<string, Brand>();
@@ -355,173 +407,227 @@ export async function persistStore(): Promise<void> {
   const productIds = new Set(store.products.map((p) => p.id));
   const userIds = new Set(store.users.map((u) => u.id));
 
-  await db.$transaction(async (tx: Db) => {
-    for (const c of store.categories) {
-      await tx.category.upsert({
-        where: { id: c.id },
-        update: { name: c.name, slug: c.slug, image: c.image, icon: c.icon },
-        create: { id: c.id, name: c.name, slug: c.slug, image: c.image, icon: c.icon },
-      });
-    }
-    for (const b of brands) {
-      await tx.brand.upsert({
-        where: { id: b.id },
-        update: { name: b.name, slug: b.slug },
-        create: { id: b.id, name: b.name, slug: b.slug },
-      });
-    }
-    for (const u of store.users) {
-      await tx.user.upsert({
-        where: { id: u.id },
-        update: {
-          name: u.name, email: u.email, passwordHash: u.passwordHash,
-          role: u.role, phone: u.phone ?? null, avatarColor: u.avatarColor,
-        },
-        create: {
-          id: u.id, name: u.name, email: u.email, passwordHash: u.passwordHash,
-          role: u.role, phone: u.phone ?? null, avatarColor: u.avatarColor,
-          createdAt: new Date(u.createdAt),
-        },
-      });
-    }
-    for (const p of store.products) {
-      const categoryId = categoryIdBySlug.get(p.category);
-      if (!categoryId) continue;
-      const data = {
-        name: p.name, slug: p.slug, sku: p.sku, price: p.price, oldPrice: p.oldPrice,
-        rating: p.rating, reviewCount: p.reviewCount, sold: p.sold, stock: p.stock,
-        badge: p.badge, images: p.images, colors: p.colors, sizes: p.sizes, tags: p.tags,
-        shortDescription: p.shortDescription, description: p.description,
-        features: p.features, specifications: p.specifications,
-        featured: !!p.featured,
-        dealEndsAt: p.dealEndsAt ? new Date(p.dealEndsAt) : null,
-        categoryId, brandId: brandByName.get(p.brand)!.id,
-      };
-      await tx.product.upsert({
-        where: { id: p.id },
-        update: data,
-        create: { id: p.id, ...data, createdAt: new Date(p.createdAt) },
-      });
-    }
-    for (const c of store.coupons) {
-      const data = {
-        code: c.code, type: c.type, value: c.value,
-        minSubtotal: c.minSubtotal, active: c.active, description: c.description,
-      };
-      await tx.coupon.upsert({ where: { id: c.id }, update: data, create: { id: c.id, ...data } });
-    }
-    for (const a of store.addresses) {
-      if (!userIds.has(a.userId)) continue;
-      const data = {
-        userId: a.userId, label: a.label, name: a.name, phone: a.phone,
-        address: a.address, city: a.city, area: a.area, postalCode: a.postalCode,
-        zone: a.zone ?? "INSIDE_DHAKA", district: a.district ?? null, isDefault: a.isDefault,
-      };
-      await tx.address.upsert({ where: { id: a.id }, update: data, create: { id: a.id, ...data } });
-    }
-    for (const r of store.reviews) {
-      if (!productIds.has(r.productId)) continue;
-      const data = {
-        productId: r.productId,
-        userId: r.userId && userIds.has(r.userId) ? r.userId : null,
-        author: r.author, rating: r.rating, comment: r.comment,
-      };
-      await tx.review.upsert({
-        where: { id: r.id }, update: data,
-        create: { id: r.id, ...data, createdAt: new Date(r.createdAt) },
-      });
-    }
-    for (const post of store.blogPosts) {
-      const data = {
-        title: post.title, slug: post.slug, excerpt: post.excerpt, body: post.body,
-        image: post.image, author: post.author, date: post.date,
-        comments: post.comments, category: post.category, tags: post.tags,
-      };
-      await tx.blogPost.upsert({ where: { id: post.id }, update: data, create: { id: post.id, ...data } });
-    }
-    for (const email of store.newsletter) {
-      await tx.newsletterSubscriber.upsert({ where: { email }, update: {}, create: { email } });
-    }
-    for (const t of store.supportTickets) {
-      await tx.supportTicket.upsert({
-        where: { id: t.id }, update: {},
-        create: { id: t.id, email: t.email, subject: t.subject, message: t.message, createdAt: new Date(t.at) },
-      });
-    }
-    for (const [key, value] of Object.entries(store.settings)) {
-      await tx.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
-    }
+  const categories = diff(baseline, "categories", store.categories, (c) => c.id);
+  const brandDiff = diff(baseline, "brands", brands, (b) => b.id);
+  const users = diff(baseline, "users", store.users, (u) => u.id);
+  const products = diff(baseline, "products", store.products, (p) => p.id);
+  const coupons = diff(baseline, "coupons", store.coupons, (c) => c.id);
+  const addresses = diff(baseline, "addresses", store.addresses, (a) => a.id);
+  const reviews = diff(baseline, "reviews", store.reviews, (r) => r.id);
+  const blogPosts = diff(baseline, "blogPosts", store.blogPosts, (p) => p.id);
+  const tickets = diff(baseline, "supportTickets", store.supportTickets, (t) => t.id);
+  const newsletter = diff(baseline, "newsletter", store.newsletter, (email) => email);
+  const settingsBefore = baseline?.get("settings");
+  const settingsChanged = Object.entries(store.settings).filter(
+    ([key, value]) => !settingsBefore || settingsBefore.get(key) !== value
+  );
+  const settingsDeleted = settingsBefore
+    ? [...settingsBefore.keys()].filter((k) => !(k in store.settings))
+    : [];
+  const ordersBefore = baseline?.get("orders");
+  const ordersChanged = store.orders.filter(
+    (o) => o.seqId <= 0 || !ordersBefore || ordersBefore.get(String(o.seqId)) !== JSON.stringify(o)
+  );
+  const currentSeqIds = new Set(store.orders.map((o) => String(o.seqId)));
+  const ordersDeleted = ordersBefore
+    ? [...ordersBefore.keys()].filter((k) => !currentSeqIds.has(k)).map(Number)
+    : [];
 
-    for (const o of store.orders) {
-      const data = {
-        number: o.number,
-        userId: o.userId && userIds.has(o.userId) ? o.userId : null,
-        email: o.email, customerName: o.customerName, phone: o.phone,
-        address: o.address, city: o.city, area: o.area, postalCode: o.postalCode,
-        zone: o.zone ?? "INSIDE_DHAKA", district: o.district ?? null,
-        subtotal: o.subtotal, shipping: o.shipping, discount: o.discount, tax: o.tax,
-        total: o.total, couponCode: o.couponCode, paymentMethod: o.paymentMethod,
-        paymentStatus: o.paymentStatus, transactionId: o.transactionId ?? null,
-        status: o.status, activity: o.activity,
-        expectedAt: new Date(o.expectedAt),
-      };
-      let orderId: number;
-      if (o.seqId > 0) {
-        const row = await tx.order.upsert({
-          where: { id: o.seqId }, update: data,
-          create: { id: o.seqId, ...data, createdAt: new Date(o.createdAt) },
-        });
-        orderId = row.id;
-      } else {
-        // New order: Postgres autoincrement assigns the sequential ID.
-        const row = await tx.order.create({
-          data: { ...data, createdAt: new Date(o.createdAt) },
-        });
-        orderId = row.id;
-        o.seqId = row.id;
-      }
-      await tx.orderItem.deleteMany({ where: { orderId } });
-      if (o.items.length) {
-        await tx.orderItem.createMany({
-          data: o.items.map((i) => ({
-            orderId,
-            productId: productIds.has(i.productId) ? i.productId : null,
-            name: i.name, slug: i.slug, image: i.image,
-            price: i.price, quantity: i.quantity, variant: i.variant ?? null,
-          })),
+  const opCount =
+    categories.changed.length + categories.deleted.length +
+    brandDiff.changed.length + brandDiff.deleted.length +
+    users.changed.length + users.deleted.length +
+    products.changed.length + products.deleted.length +
+    coupons.changed.length + coupons.deleted.length +
+    addresses.changed.length + addresses.deleted.length +
+    reviews.changed.length + reviews.deleted.length +
+    blogPosts.changed.length + blogPosts.deleted.length +
+    tickets.changed.length + tickets.deleted.length +
+    newsletter.changed.length + newsletter.deleted.length +
+    settingsChanged.length + settingsDeleted.length +
+    ordersChanged.length + ordersDeleted.length;
+
+  if (opCount > 0) {
+    await db.$transaction(async (tx: Db) => {
+      for (const c of categories.changed) {
+        await tx.category.upsert({
+          where: { id: c.id },
+          update: { name: c.name, slug: c.slug, image: c.image, icon: c.icon },
+          create: { id: c.id, name: c.name, slug: c.slug, image: c.image, icon: c.icon },
         });
       }
-    }
+      for (const b of brandDiff.changed) {
+        await tx.brand.upsert({
+          where: { id: b.id },
+          update: { name: b.name, slug: b.slug },
+          create: { id: b.id, name: b.name, slug: b.slug },
+        });
+      }
+      for (const u of users.changed) {
+        await tx.user.upsert({
+          where: { id: u.id },
+          update: {
+            name: u.name, email: u.email, passwordHash: u.passwordHash,
+            role: u.role, phone: u.phone ?? null, avatarColor: u.avatarColor,
+          },
+          create: {
+            id: u.id, name: u.name, email: u.email, passwordHash: u.passwordHash,
+            role: u.role, phone: u.phone ?? null, avatarColor: u.avatarColor,
+            createdAt: new Date(u.createdAt),
+          },
+        });
+      }
+      for (const p of products.changed) {
+        const categoryId = categoryIdBySlug.get(p.category);
+        if (!categoryId) continue;
+        const data = {
+          name: p.name, slug: p.slug, sku: p.sku, price: p.price, oldPrice: p.oldPrice,
+          rating: p.rating, reviewCount: p.reviewCount, sold: p.sold, stock: p.stock,
+          badge: p.badge, images: p.images, colors: p.colors, sizes: p.sizes, tags: p.tags,
+          shortDescription: p.shortDescription, description: p.description,
+          features: p.features, specifications: p.specifications,
+          featured: !!p.featured,
+          dealEndsAt: p.dealEndsAt ? new Date(p.dealEndsAt) : null,
+          categoryId, brandId: brandByName.get(p.brand)!.id,
+        };
+        await tx.product.upsert({
+          where: { id: p.id },
+          update: data,
+          create: { id: p.id, ...data, createdAt: new Date(p.createdAt) },
+        });
+      }
+      for (const c of coupons.changed) {
+        const data = {
+          code: c.code, type: c.type, value: c.value,
+          minSubtotal: c.minSubtotal, active: c.active, description: c.description,
+        };
+        await tx.coupon.upsert({ where: { id: c.id }, update: data, create: { id: c.id, ...data } });
+      }
+      for (const a of addresses.changed) {
+        if (!userIds.has(a.userId)) continue;
+        const data = {
+          userId: a.userId, label: a.label, name: a.name, phone: a.phone,
+          address: a.address, city: a.city, area: a.area, postalCode: a.postalCode,
+          zone: a.zone ?? "INSIDE_DHAKA", district: a.district ?? null, isDefault: a.isDefault,
+        };
+        await tx.address.upsert({ where: { id: a.id }, update: data, create: { id: a.id, ...data } });
+      }
+      for (const r of reviews.changed) {
+        if (!productIds.has(r.productId)) continue;
+        const data = {
+          productId: r.productId,
+          userId: r.userId && userIds.has(r.userId) ? r.userId : null,
+          author: r.author, rating: r.rating, comment: r.comment,
+        };
+        await tx.review.upsert({
+          where: { id: r.id }, update: data,
+          create: { id: r.id, ...data, createdAt: new Date(r.createdAt) },
+        });
+      }
+      for (const post of blogPosts.changed) {
+        const data = {
+          title: post.title, slug: post.slug, excerpt: post.excerpt, body: post.body,
+          image: post.image, author: post.author, date: post.date,
+          comments: post.comments, category: post.category, tags: post.tags,
+        };
+        await tx.blogPost.upsert({ where: { id: post.id }, update: data, create: { id: post.id, ...data } });
+      }
+      for (const email of newsletter.changed) {
+        await tx.newsletterSubscriber.upsert({ where: { email }, update: {}, create: { email } });
+      }
+      for (const t of tickets.changed) {
+        await tx.supportTicket.upsert({
+          where: { id: t.id }, update: {},
+          create: { id: t.id, email: t.email, subject: t.subject, message: t.message, createdAt: new Date(t.at) },
+        });
+      }
+      for (const [key, value] of settingsChanged) {
+        await tx.siteSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+      }
 
-    // Delete rows that no longer exist in the store (admin deletions).
-    const keep = (ids: string[]) => ({ id: { notIn: ids.length ? ids : ["__none__"] } });
-    await tx.review.deleteMany({ where: keep(store.reviews.map((r) => r.id)) });
-    await tx.address.deleteMany({ where: keep(store.addresses.map((a) => a.id)) });
-    await tx.order.deleteMany({
-      where: { id: { notIn: store.orders.map((o) => o.seqId).length ? store.orders.map((o) => o.seqId) : [-1] } },
-    });
-    await tx.coupon.deleteMany({ where: keep(store.coupons.map((c) => c.id)) });
-    await tx.blogPost.deleteMany({ where: keep(store.blogPosts.map((p) => p.id)) });
-    await tx.supportTicket.deleteMany({ where: keep(store.supportTickets.map((t) => t.id)) });
-    await tx.newsletterSubscriber.deleteMany({
-      where: { email: { notIn: store.newsletter.length ? store.newsletter : ["__none__"] } },
-    });
-    await tx.product.deleteMany({ where: keep(store.products.map((p) => p.id)) });
-    await tx.user.deleteMany({ where: keep(store.users.map((u) => u.id)) });
-    await tx.category.deleteMany({ where: keep(store.categories.map((c) => c.id)) });
-    await tx.brand.deleteMany({ where: keep(brands.map((b) => b.id)) });
-    await tx.siteSetting.deleteMany({
-      where: { key: { notIn: Object.keys(store.settings) } },
-    });
+      let insertedOrder = false;
+      for (const o of ordersChanged) {
+        const data = {
+          number: o.number,
+          userId: o.userId && userIds.has(o.userId) ? o.userId : null,
+          email: o.email, customerName: o.customerName, phone: o.phone,
+          address: o.address, city: o.city, area: o.area, postalCode: o.postalCode,
+          zone: o.zone ?? "INSIDE_DHAKA", district: o.district ?? null,
+          subtotal: o.subtotal, shipping: o.shipping, discount: o.discount, tax: o.tax,
+          total: o.total, couponCode: o.couponCode, paymentMethod: o.paymentMethod,
+          paymentStatus: o.paymentStatus, transactionId: o.transactionId ?? null,
+          status: o.status, activity: o.activity,
+          expectedAt: new Date(o.expectedAt),
+        };
+        let orderId: number;
+        if (o.seqId > 0) {
+          const isNew = !ordersBefore?.has(String(o.seqId));
+          const row = await tx.order.upsert({
+            where: { id: o.seqId }, update: data,
+            create: { id: o.seqId, ...data, createdAt: new Date(o.createdAt) },
+          });
+          orderId = row.id;
+          if (isNew) insertedOrder = true;
+        } else {
+          // New order: Postgres autoincrement assigns the sequential ID.
+          const row = await tx.order.create({
+            data: { ...data, createdAt: new Date(o.createdAt) },
+          });
+          orderId = row.id;
+          o.seqId = row.id;
+          insertedOrder = true;
+        }
+        await tx.orderItem.deleteMany({ where: { orderId } });
+        if (o.items.length) {
+          await tx.orderItem.createMany({
+            data: o.items.map((i) => ({
+              orderId,
+              productId: productIds.has(i.productId) ? i.productId : null,
+              name: i.name, slug: i.slug, image: i.image,
+              price: i.price, quantity: i.quantity, variant: i.variant ?? null,
+            })),
+          });
+        }
+      }
 
-    // Keep the autoincrement sequence ahead of any explicitly-seeded IDs.
-    await tx.$executeRawUnsafe(
-      `SELECT setval(pg_get_serial_sequence('"Order"', 'id'), COALESCE((SELECT MAX(id) FROM "Order"), 1), (SELECT COUNT(*) FROM "Order") > 0)`
-    );
-  }, { timeout: 30000, maxWait: 10000 });
+      // Delete rows removed from the store since load (admin deletions).
+      if (reviews.deleted.length)
+        await tx.review.deleteMany({ where: { id: { in: reviews.deleted } } });
+      if (addresses.deleted.length)
+        await tx.address.deleteMany({ where: { id: { in: addresses.deleted } } });
+      if (ordersDeleted.length)
+        await tx.order.deleteMany({ where: { id: { in: ordersDeleted } } });
+      if (coupons.deleted.length)
+        await tx.coupon.deleteMany({ where: { id: { in: coupons.deleted } } });
+      if (blogPosts.deleted.length)
+        await tx.blogPost.deleteMany({ where: { id: { in: blogPosts.deleted } } });
+      if (tickets.deleted.length)
+        await tx.supportTicket.deleteMany({ where: { id: { in: tickets.deleted } } });
+      if (newsletter.deleted.length)
+        await tx.newsletterSubscriber.deleteMany({ where: { email: { in: newsletter.deleted } } });
+      if (products.deleted.length)
+        await tx.product.deleteMany({ where: { id: { in: products.deleted } } });
+      if (users.deleted.length)
+        await tx.user.deleteMany({ where: { id: { in: users.deleted } } });
+      if (categories.deleted.length)
+        await tx.category.deleteMany({ where: { id: { in: categories.deleted } } });
+      if (brandDiff.deleted.length)
+        await tx.brand.deleteMany({ where: { id: { in: brandDiff.deleted } } });
+      if (settingsDeleted.length)
+        await tx.siteSetting.deleteMany({ where: { key: { in: settingsDeleted } } });
+
+      if (insertedOrder) {
+        // Keep the autoincrement sequence ahead of any explicitly-seeded IDs.
+        await tx.$executeRawUnsafe(
+          `SELECT setval(pg_get_serial_sequence('"Order"', 'id'), COALESCE((SELECT MAX(id) FROM "Order"), 1), (SELECT COUNT(*) FROM "Order") > 0)`
+        );
+      }
+    }, { timeout: 30000, maxWait: 10000 });
+  }
 
   store.brands = brands;
   store.nextOrderId = (store.orders.reduce((m, o) => Math.max(m, o.seqId), 0) || 0) + 1;
+  snapshotBaseline();
 }
 
 /** Backwards-compatible helpers: whole-store sync covers both. */
