@@ -122,7 +122,7 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-[60] shadow-sm">
+    <header className="shadow-sm lg:sticky lg:top-0 lg:z-[60]">
       {/* Topbar */}
       <div className="bg-secondary-800 text-white">
         <div className="container-x flex h-10 items-center justify-between text-[13px]">

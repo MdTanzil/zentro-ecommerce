@@ -14,7 +14,7 @@ body { @apply bg-white text-ink-900 antialiased; }
 
 @layer components {
   .container-x { @apply mx-auto w-full max-w-container px-4 sm:px-6; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded px-5 py-2.5 text-sm font-bold uppercase tracking-wide transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded px-5 py-2.5 text-sm font-bold uppercase tracking-wide transition disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-primary { @apply btn bg-primary-500 text-white hover:bg-primary-600; }
   .btn-secondary { @apply btn bg-secondary-500 text-white hover:bg-secondary-600; }
   .btn-outline { @apply btn border-2 border-primary-500 bg-white text-primary-500 hover:bg-primary-50; }

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Check, ChevronLeft, ChevronRight, Facebook, GitCompareArrows, Heart,
-  Instagram, ShieldCheck, ShoppingCart, Twitter,
+  Instagram, ShieldCheck, ShoppingCart, Twitter, Zap,
 } from "lucide-react";
 import { Modal, Price, ProductBadgeTag, QuantityStepper, Stars, Tabs } from "./ui";
 import { useShop } from "./store-context";
@@ -144,23 +144,27 @@ export function ProductDetail({ product }: { product: Product }) {
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <QuantityStepper value={qty} onChange={setQty} max={product.stock || 1} />
-            <button className="btn-primary flex-1 sm:flex-none sm:px-8" disabled={product.stock <= 0}
-              onClick={() => addToCart(product, qty, variant)}>
-              Add to Cart <ShoppingCart size={16} />
-            </button>
-            <button className="btn-outline flex-1 sm:flex-none sm:px-8" disabled={product.stock <= 0} onClick={buyNow}>
-              Buy Now
-            </button>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="self-start">
+              <QuantityStepper value={qty} onChange={setQty} max={product.stock || 1} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:contents">
+              <button className="btn-primary h-11 px-2 text-[13px] sm:h-auto sm:flex-none sm:px-8 sm:text-sm" disabled={product.stock <= 0}
+                onClick={() => addToCart(product, qty, variant)}>
+                <ShoppingCart size={16} className="shrink-0" /> Add to Cart
+              </button>
+              <button className="btn-outline h-11 px-2 text-[13px] sm:h-auto sm:flex-none sm:px-8 sm:text-sm" disabled={product.stock <= 0} onClick={buyNow}>
+                <Zap size={16} className="shrink-0" /> Buy Now
+              </button>
+            </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+          <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:mt-5 sm:flex sm:flex-wrap sm:items-center">
             <button
               onClick={() => toggleWishlist(product)}
               aria-pressed={isWishlisted(product.id)}
               className={cn(
-                "flex items-center gap-2 rounded-sm border px-4 py-2.5 font-medium transition",
+                "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-2.5 text-[13px] font-medium transition sm:gap-2 sm:px-4 sm:text-sm",
                 isWishlisted(product.id)
                   ? "border-primary-500 bg-primary-50 text-primary-600"
                   : "border-ink-100 text-ink-700 hover:border-primary-500 hover:text-primary-600"
@@ -173,7 +177,7 @@ export function ProductDetail({ product }: { product: Product }) {
               onClick={() => toggleCompare(product)}
               aria-pressed={isCompared(product.id)}
               className={cn(
-                "flex items-center gap-2 rounded-sm border px-4 py-2.5 font-medium transition",
+                "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-2.5 text-[13px] font-medium transition sm:gap-2 sm:px-4 sm:text-sm",
                 isCompared(product.id)
                   ? "border-secondary-500 bg-secondary-50 text-secondary-600"
                   : "border-ink-100 text-ink-700 hover:border-secondary-500 hover:text-secondary-600"
@@ -183,7 +187,7 @@ export function ProductDetail({ product }: { product: Product }) {
               {isCompared(product.id) ? "Added to Compare" : "Add to Compare"}
             </button>
             {isCompared(product.id) && (
-              <Link href="/compare" className="font-medium text-secondary-500 hover:underline">
+              <Link href="/compare" className="col-span-2 font-medium text-secondary-500 hover:underline sm:col-span-1">
                 View Compare →
               </Link>
             )}
