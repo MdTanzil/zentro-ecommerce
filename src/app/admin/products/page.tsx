@@ -46,10 +46,12 @@ export default function AdminProductsPage() {
     }
   };
 
-  const remove = async (p: Product) => {
-    if (!confirm(`Delete "${p.name}" from the store?`)) return;
-    const res = await fetch(`/api/admin/products?id=${p.id}`, { method: "DELETE" });
+  const [deleting, setDeleting] = useState<Product | null>(null);
+  const remove = async () => {
+    if (!deleting) return;
+    const res = await fetch(`/api/admin/products?id=${deleting.id}`, { method: "DELETE" });
     if (res.ok) { toast("Product deleted."); load(); }
+    setDeleting(null);
   };
 
   const field = (label: string, node: React.ReactNode) => (
@@ -100,7 +102,7 @@ export default function AdminProductsPage() {
                   <span className="flex gap-1">
                     <button aria-label="Edit product" onClick={() => setEditing({ ...p })}
                       className="rounded-full p-2 text-ink-500 transition hover:bg-ink-50 hover:text-primary-600"><Pencil size={15} /></button>
-                    <button aria-label="Delete product" onClick={() => remove(p)}
+                    <button aria-label="Delete product" onClick={() => setDeleting(p)}
                       className="rounded-full p-2 text-ink-500 transition hover:bg-danger-50 hover:text-danger-500"><Trash2 size={15} /></button>
                   </span>
                 </td>
@@ -171,6 +173,20 @@ export default function AdminProductsPage() {
               <button type="submit" disabled={busy} className="btn-primary flex-1">{busy ? "Saving..." : "Save Product"}</button>
             </div>
           </form>
+        )}
+      </Modal>
+      <Modal open={!!deleting} onClose={() => setDeleting(null)}>
+        {deleting && (
+          <div>
+            <h3 className="text-lg font-semibold">Delete Product?</h3>
+            <p className="mt-2 text-sm text-ink-600">
+              "{deleting.name}" will be removed from the store. This cannot be undone.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button className="btn-outline-gray flex-1" onClick={() => setDeleting(null)}>Cancel</button>
+              <button className="btn flex-1 bg-danger-500 text-white hover:bg-red-600" onClick={remove}>Delete</button>
+            </div>
+          </div>
         )}
       </Modal>
     </AdminShell>
