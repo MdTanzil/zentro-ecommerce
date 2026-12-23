@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PACKAGING
+  ON_THE_ROAD
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(CUSTOMER)
+  phone        String?
+  createdAt    DateTime  @default(now())
+  orders       Order[]
+  reviews      Review[]
+  addresses    Address[]
+  wishlist     WishlistItem[]
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  image    String?
+  products Product[]
+}
+
+model Brand {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  products Product[]
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  sku              String   @unique
+  price            Int
+  oldPrice         Int?
+  rating           Float    @default(0)
+  reviewCount      Int      @default(0)
+  sold             Int      @default(0)
+  stock            Int      @default(0)
+  badge            String?
+  images           String[]
+  colors           String[]
+  sizes            String[]
+  tags             String[]
+  shortDescription String
+  description      String
+  features         String[]
+  specifications   Json?
+  featured         Boolean  @default(false)
+  categoryId       String
+  category         Category @relation(fields: [categoryId], references: [id])
+  brandId          String
+  brand            Brand    @relation(fields: [brandId], references: [id])
+  createdAt        DateTime @default(now())
+  orderItems       OrderItem[]
+  reviews          Review[]
+  wishlist         WishlistItem[]
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  number          String      @unique
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id])
+  email           String
+  customerName    String
+  phone           String
+  address         String
+  city            String
+  area            String
+  postalCode      String
+  subtotal        Int
+  shipping        Int
+  discount        Int         @default(0)
+  tax             Int         @default(0)
+  total           Int
+  couponCode      String?
+  paymentMethod   String
+  paymentStatus   String      @default("UNPAID")
+  transactionId   String?
+  status          OrderStatus @default(PENDING)
+  activity        Json?
+  createdAt       DateTime    @default(now())
+  expectedAt      DateTime
+  items           OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id])
+  name      String
+  slug      String
+  image     String
+  price     Int
+  quantity  Int
+  variant   String?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  author    String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+}
+
+model Coupon {
+  id          String  @id @default(cuid())
+  code        String  @unique
+  type        String
+  value       Int
+  minSubtotal Int     @default(0)
+  active      Boolean @default(true)
+  description String
+}
+
+model Address {
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String
+  name       String
+  phone      String
+  address    String
+  city       String
+  area       String
+  postalCode String
+  isDefault  Boolean @default(false)
+}
+
+model WishlistItem {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}

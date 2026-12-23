@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from "next/server";
+import { currentUser } from "@/lib/api";
+import { persistOrder, store } from "@/lib/store";
+import type { Order } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+/** Track an order by number + email. */
+export async function GET(req: NextRequest) {
+  const number = (req.nextUrl.searchParams.get("number") || "").trim().toUpperCase();
+  const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
+  if (!number || !email) {
+    return NextResponse.json({ error: "Order ID and email are required." }, { status: 400 });
+  }
+  const order = store.orders.find(
+    (o) => o.number.toUpperCase() === number && o.email.toLowerCase() === email
+  );
+  if (!order) {
+    return NextResponse.json({ error: "No order found with that ID and email." }, { status: 404 });
+  }
+  return NextResponse.json({ order });
+}
+
+interface OrderBody {
+  customerName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  area: string;
+  postalCode: string;
+  paymentMethod: Order["paymentMethod"];
+  transactionId?: string;
+  couponCode?: string | null;
+  items: { productId: string; quantity: number; variant?: string }[];
+}
+
+export async function POST(req: NextRequest) {
+  const body = (await req.json()) as OrderBody;
+  const required = ["customerName", "email", "phone", "address", "city", "area"] as const;
+  for (const field of required) {
+    if (!body[field]?.trim()) {
+      return NextResponse.json({ error: `${field} is required.` }, { status: 400 });
+    }
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) {
+    return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
+  }
+  if (!body.items?.length) {
+    return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+  }
+  if ((body.paymentMethod === "BKASH" || body.paymentMethod === "NAGAD") && !body.transactionId?.trim()) {
+    return NextResponse.json({ error: "Please enter your bKash/Nagad transaction ID." }, { status: 400 });
+  }
+
+  const items = [];
+  for (const line of body.items) {
+    const product = store.products.find((p) => p.id === line.productId);
+    if (!product) return NextResponse.json({ error: "One of the products no longer exists." }, { status: 400 });
+    if (product.stock < line.quantity) {
+      return NextResponse.json({ error: `Only ${product.stock} left in stock for ${product.name}.` }, { status: 400 });
+    }
+    items.push({
+      productId: product.id, name: product.name, slug: product.slug,
+      image: product.images[0], price: product.price,
+      quantity: Math.max(1, line.quantity), variant: line.variant,
+    });
+  }
+
+  const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  let discount = 0;
+  let couponCode: string | null = null;
+  if (body.couponCode) {
+    const coupon = store.coupons.find(
+      (c) => c.code === body.couponCode!.toUpperCase() && c.active
+    );
+    if (coupon && subtotal >= coupon.minSubtotal) {
+      discount = coupon.type === "PERCENT"
+        ? Math.round((subtotal * coupon.value) / 100)
+        : coupon.value;
+      couponCode = coupon.code;
+    }
+  }
+  const shipping = subtotal - discount >= 5000 ? 0 : 120;
+  const tax = 0;
+  const total = subtotal - discount + shipping + tax;
+
+  for (const line of items) {
+    const product = store.products.find((p) => p.id === line.productId)!;
+    product.stock -= line.quantity;
+    product.sold += line.quantity;
+  }
+
+  const user = await currentUser();
+  const number = `ZNT${++store.orderSeq}`;
+  const now = new Date();
+  const order: Order = {
+    id: `ord-${number}`, number,
+    userId: user?.id ?? null,
+    email: body.email.trim().toLowerCase(),
+    customerName: body.customerName.trim(),
+    phone: body.phone.trim(),
+    address: body.address.trim(),
+    city: body.city.trim(), area: body.area.trim(),
+    postalCode: (body.postalCode || "").trim(),
+    items, subtotal, shipping, discount, tax, total, couponCode,
+    paymentMethod: body.paymentMethod,
+    paymentStatus: body.paymentMethod === "COD" ? "UNPAID" : "PENDING_VERIFICATION",
+    transactionId: body.transactionId?.trim(),
+    status: "PENDING",
+    activity: [{ status: "PENDING", note: "Order placed successfully. We will call to confirm.", at: now.toISOString() }],
+    createdAt: now.toISOString(),
+    expectedAt: new Date(now.getTime() + 3 * 86400000).toISOString(),
+  };
+  store.orders.unshift(order);
+  await persistOrder(order);
+  return NextResponse.json({ order }, { status: 201 });
+}
