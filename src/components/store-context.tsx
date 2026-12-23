@@ -4,7 +4,9 @@ import {
   createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import type { CartItem, Product, PublicUser } from "@/lib/types";
+import { categories as seedCategories } from "@/lib/data";
+import { defaultSiteContent, type SiteContent } from "@/lib/site-content";
+import type { CartItem, Category, Product, PublicUser } from "@/lib/types";
 
 interface Toast { id: number; message: string }
 
@@ -14,6 +16,10 @@ interface ShopState {
   compare: string[];
   recent: string[];
   user: PublicUser | null;
+  categories: Category[];
+  refreshCategories: () => Promise<void>;
+  content: SiteContent;
+  refreshContent: () => Promise<void>;
   authLoading: boolean;
   quickView: Product | null;
   addToCart: (product: Product, quantity?: number, variant?: string) => void;
@@ -51,6 +57,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [compare, setCompare] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [categories, setCategories] = useState<Category[]>(seedCategories);
+  const [content, setContent] = useState<SiteContent>(defaultSiteContent);
   const [authLoading, setAuthLoading] = useState(true);
   const [quickView, setQuickView] = useState<Product | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -63,6 +71,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setRecent(load("zentro-recent", []));
     hydrated.current = true;
     refreshUser();
+    refreshCategories();
+    refreshContent();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -95,6 +105,22 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     // could leave the user sitting on the dashboard. A full page load
     // guarantees signed-out UI everywhere with no stale client state.
     window.location.assign("/sign-in");
+  }, []);
+
+  const refreshCategories = useCallback(async () => {
+    try {
+      const res = await fetch("/api/categories", { cache: "no-store" });
+      const data = await res.json();
+      if (Array.isArray(data.categories) && data.categories.length) setCategories(data.categories);
+    } catch { /* seed categories remain as fallback */ }
+  }, []);
+
+  const refreshContent = useCallback(async () => {
+    try {
+      const res = await fetch("/api/site-content", { cache: "no-store" });
+      const data = await res.json();
+      if (data.content) setContent({ ...defaultSiteContent, ...data.content });
+    } catch { /* default texts remain as fallback */ }
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -161,7 +187,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<ShopState>(() => ({
-    cart, wishlist, compare, recent, user, authLoading, quickView,
+    cart, wishlist, compare, recent, user, categories, refreshCategories, content, refreshContent, authLoading, quickView,
     addToCart, updateCartQty, removeFromCart,
     clearCart: () => setCart([]),
     toggleWishlist, toggleCompare,
@@ -170,7 +196,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     markViewed, setQuickView, setUser, logout, refreshUser, toast,
     cartCount: cart.reduce((s, i) => s + i.quantity, 0),
     cartSubtotal: cart.reduce((s, i) => s + i.price * i.quantity, 0),
-  }), [cart, wishlist, compare, recent, user, authLoading, quickView, addToCart, updateCartQty, removeFromCart, toggleWishlist, toggleCompare, markViewed, logout, refreshUser, toast]);
+  }), [cart, wishlist, compare, recent, user, categories, refreshCategories, content, refreshContent, authLoading, quickView, addToCart, updateCartQty, removeFromCart, toggleWishlist, toggleCompare, markViewed, logout, refreshUser, toast]);
 
   return (
     <ShopContext.Provider value={value}>

@@ -3,6 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Headset, PackageCheck, RotateCcw, ShieldCheck, Truck, Users } from "lucide-react";
 import { Breadcrumb } from "@/components/footer";
+import { store } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "About Us",
@@ -31,25 +34,16 @@ const values = [
 ];
 
 export default function AboutPage() {
+  const c = store.settings;
   return (
     <>
       <Breadcrumb items={[{ label: "About Us" }]} />
       <section className="container-x grid items-center gap-8 py-10 lg:grid-cols-2 lg:py-16">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wider text-secondary-500">About Zentro</p>
-          <h1 className="mt-2 text-4xl font-bold leading-tight">
-            Genuine electronics, honest prices, delivered to your door.
-          </h1>
-          <p className="mt-4 leading-relaxed text-ink-600">
-            Zentro started with a simple frustration: buying electronics in Bangladesh meant choosing between
-            grey imports without warranty and overpriced official stores. We built the marketplace we always
-            wanted — official products, transparent BDT pricing, cash on delivery, bKash and Nagad payment,
-            and support that actually answers.
-          </p>
-          <p className="mt-3 leading-relaxed text-ink-600">
-            Today, thousands of customers across all 64 districts trust Zentro for laptops, smartphones,
-            audio, TVs, cameras and gaming gear. Everything you need, at the center.
-          </p>
+          <p className="text-sm font-bold uppercase tracking-wider text-secondary-500">{c.aboutEyebrow}</p>
+<h1 className="mt-2 text-4xl font-bold leading-tight">{c.aboutTitle}</h1>
+          <p className="mt-4 leading-relaxed text-ink-600">{c.aboutIntro}</p>
+          <p className="mt-3 leading-relaxed text-ink-600">{c.aboutIntro2}</p>
           <Link href="/shop" className="btn-primary mt-6">Start Shopping <ArrowRight size={15} /></Link>
         </div>
         <div className="relative aspect-[4/3] overflow-hidden rounded-md">

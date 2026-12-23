@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Banknote, CreditCard, Smartphone } from "lucide-react";
 import { Breadcrumb } from "@/components/footer";
+import { AddressFields } from "@/components/address-fields";
+import { emptyBdAddress, isValidBdPhone, type BdAddress } from "@/lib/bd-address";
 import { EmptyState } from "@/components/ui";
 import { useShop } from "@/components/store-context";
 import { cn, formatBDT } from "@/lib/utils";
@@ -21,23 +23,26 @@ type PaymentId = (typeof PAYMENT_OPTIONS)[number]["id"];
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartSubtotal, clearCart, user, toast } = useShop();
+  const { cart, cartSubtotal, clearCart, user, toast, content } = useShop();
   const [payment, setPayment] = useState<PaymentId>("COD");
-  const [shipDifferent, setShipDifferent] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState("");
   const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [form, setForm] = useState({
-    firstName: "", lastName: "", company: "", address: "", country: "Bangladesh",
-    region: "Dhaka", city: "", postalCode: "", email: "", phone: "",
-    shipAddress: "", shipCity: "", shipArea: "", transactionId: "",
+    firstName: "", lastName: "", company: "", email: "", phone: "",
+    transactionId: "",
     cardName: "", cardNumber: "", cardExpiry: "", cardCvc: "",
   });
+  const [delivery, setDelivery] = useState<BdAddress>(emptyBdAddress);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("zentro-coupon");
       if (saved) setCoupon(JSON.parse(saved));
+      const savedZone = localStorage.getItem("zentro-zone");
+      if (savedZone === "OUTSIDE_DHAKA") {
+        setDelivery((d) => ({ ...d, zone: "OUTSIDE_DHAKA", district: "" }));
+      }
     } catch { /* ignore */ }
   }, []);
 
@@ -54,7 +59,16 @@ export default function CheckoutPage() {
   }, [user]);
 
   const discount = coupon ? Math.min(coupon.discount, cartSubtotal) : 0;
-  const shipping = cartSubtotal - discount >= 5000 || cart.length === 0 ? 0 : 120;
+  const charge = (v: string, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const freeOver = charge(content.freeShippingThreshold, 5000);
+  const zoneCharge = delivery.zone === "INSIDE_DHAKA"
+    ? charge(content.shippingInsideDhaka, 60)
+    : charge(content.shippingOutsideDhaka, 120);
+  const freeShipping = freeOver > 0 && cartSubtotal - discount >= freeOver;
+  const shipping = cart.length === 0 || freeShipping ? 0 : zoneCharge;
   const total = cartSubtotal - discount + shipping;
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -63,6 +77,10 @@ export default function CheckoutPage() {
   const placeOrder = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!isValidBdPhone(form.phone)) {
+      setError("Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).");
+      return;
+    }
     if ((payment === "BKASH" || payment === "NAGAD") && !form.transactionId.trim()) {
       setError("Please enter your bKash/Nagad transaction ID.");
       return;
@@ -78,10 +96,12 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           customerName: `${form.firstName} ${form.lastName}`.trim(),
           email: form.email, phone: form.phone,
-          address: shipDifferent && form.shipAddress ? form.shipAddress : form.address,
-          city: shipDifferent && form.shipCity ? form.shipCity : form.city,
-          area: shipDifferent && form.shipArea ? form.shipArea : form.region,
-          postalCode: form.postalCode,
+          address: delivery.address,
+          city: delivery.zone === "INSIDE_DHAKA" ? "Dhaka" : delivery.district,
+          area: delivery.area,
+          postalCode: delivery.postalCode,
+          zone: delivery.zone,
+          district: delivery.district,
           paymentMethod: payment,
           transactionId: form.transactionId || undefined,
           couponCode: coupon?.code ?? null,
@@ -92,7 +112,7 @@ export default function CheckoutPage() {
       if (!res.ok) { setError(data.error || "Order could not be placed."); return; }
       clearCart();
       localStorage.removeItem("zentro-coupon");
-      router.push(`/checkout/success?number=${data.order.number}&email=${encodeURIComponent(data.order.email)}`);
+      router.push(`/checkout/success?id=${data.order.seqId}&number=${data.order.number}&email=${encodeURIComponent(data.order.email)}`);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -139,63 +159,33 @@ export default function CheckoutPage() {
               <label className="label" htmlFor="company">Company Name <span className="text-ink-400">(Optional)</span></label>
               <input id="company" value={form.company} onChange={set("company")} className="input" />
             </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="address">Address</label>
-              <input id="address" required value={form.address} onChange={set("address")} className="input" placeholder="House, road, area" />
-            </div>
-            <div>
-              <label className="label" htmlFor="country">Country</label>
-              <select id="country" value={form.country} onChange={set("country")} className="input">
-                <option>Bangladesh</option>
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="region">Region / Area</label>
-              <input id="region" required value={form.region} onChange={set("region")} className="input" placeholder="e.g. Dhanmondi" />
-            </div>
-            <div>
-              <label className="label" htmlFor="city">City</label>
-              <select id="city" required value={form.city} onChange={set("city")} className="input">
-                <option value="">Select city</option>
-                {["Dhaka", "Chattogram", "Khulna", "Rajshahi", "Sylhet", "Barishal", "Rangpur", "Mymensingh", "Cumilla", "Narayanganj"].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="postalCode">Zip Code</label>
-              <input id="postalCode" value={form.postalCode} onChange={set("postalCode")} className="input" placeholder="1205" />
-            </div>
             <div>
               <label className="label" htmlFor="email">Email</label>
               <input id="email" type="email" required value={form.email} onChange={set("email")} className="input" placeholder="you@example.com" />
             </div>
             <div>
               <label className="label" htmlFor="phone">Phone Number</label>
-              <input id="phone" required value={form.phone} onChange={set("phone")} className="input" placeholder="+8801XXXXXXXXX" />
+              <input id="phone" required value={form.phone} onChange={set("phone")} className="input"
+                placeholder="01XXXXXXXXX" inputMode="tel" autoComplete="tel" />
+              <p className="mt-1.5 text-xs text-ink-500">Bangladeshi mobile number, e.g. 01712345678.</p>
             </div>
           </div>
 
-          <label className="mt-5 flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={shipDifferent} onChange={(e) => setShipDifferent(e.target.checked)} className="accent-primary-500" />
-            Ship into different address
-          </label>
-          {shipDifferent && (
-            <div className="mt-4 grid gap-4 rounded-md bg-ink-50 p-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="shipAddress">Shipping Address</label>
-                <input id="shipAddress" value={form.shipAddress} onChange={set("shipAddress")} className="input" />
-              </div>
-              <div>
-                <label className="label" htmlFor="shipCity">City</label>
-                <input id="shipCity" value={form.shipCity} onChange={set("shipCity")} className="input" />
-              </div>
-              <div>
-                <label className="label" htmlFor="shipArea">Area</label>
-                <input id="shipArea" value={form.shipArea} onChange={set("shipArea")} className="input" />
-              </div>
-            </div>
-          )}
+          <h2 className="mt-8 text-xl font-semibold uppercase tracking-wide">Delivery Address</h2>
+          <div className="mt-5">
+            <AddressFields value={delivery} onChange={setDelivery} idPrefix="checkout" />
+            <p className="mt-3 text-sm text-ink-600">
+              Delivery charge:{" "}
+              <span className="font-semibold text-ink-900">
+                {freeShipping ? "Free" : formatBDT(zoneCharge)}
+              </span>{" "}
+              ({delivery.zone === "INSIDE_DHAKA" ? "Inside Dhaka" : "Outside Dhaka"})
+              {freeOver > 0 && !freeShipping && (
+                <> · Free delivery on orders over {formatBDT(freeOver)}.</>
+              )}
+              {freeShipping && <> · Free delivery applied (order over {formatBDT(freeOver)}).</>}
+            </p>
+          </div>
 
           <h2 className="mt-8 text-xl font-semibold uppercase tracking-wide">Payment Option</h2>
           <div className="card mt-4 p-5">
@@ -264,7 +254,7 @@ export default function CheckoutPage() {
           </div>
           <dl className="mt-5 space-y-2.5 border-t border-ink-100 pt-4 text-sm">
             <div className="flex justify-between"><dt className="text-ink-600">Sub-total</dt><dd className="font-medium">{formatBDT(cartSubtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-600">Shipping</dt><dd className="font-medium">{shipping === 0 ? "Free" : formatBDT(shipping)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-600">Shipping ({delivery.zone === "INSIDE_DHAKA" ? "Inside Dhaka" : "Outside Dhaka"})</dt><dd className="font-medium">{shipping === 0 ? "Free" : formatBDT(shipping)}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-600">Discount{coupon ? ` (${coupon.code})` : ""}</dt><dd className="font-medium text-success-500">-{formatBDT(discount)}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-600">Tax</dt><dd className="font-medium">{formatBDT(0)}</dd></div>
             <div className="flex justify-between border-t border-ink-100 pt-3 text-base">

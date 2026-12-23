@@ -39,8 +39,23 @@ Prices are in BDT (৳).
 
 ### Admin panel (`/admin`)
 - Dashboard stats: revenue, orders, products, customers, low stock
-- Product management (add / edit / delete), order management with status
-  updates, coupon management, category overview, customer list
+- Product management (add / edit / delete) with search, sorting and pagination
+- Order management: sequential numeric order IDs (1, 2, 3, ...), sorting by
+  ID/date/total, status updates plus full order editing (customer, address,
+  payment, shipping/discount, line quantities with stock adjustment)
+- Category management (add / edit / delete, guarded while products use it)
+- Customer management (add / edit / delete, role and password reset, sorting,
+  and a customer detail view with their full order history)
+- Site Content: edit storefront texts (topbar, hero, banners, section
+  headings, newsletter, footer, support/about) and delivery charges
+  (inside Dhaka ৳60 / outside Dhaka ৳120 / free-delivery threshold) from the
+  admin panel; changes show on the storefront immediately after saving
+- Bangladesh delivery address: Inside Dhaka (area/thana suggestions) or
+  Outside Dhaka (zila suggestions for all 64 districts, then thana/upazila
+  filtered by zila) at checkout, in dashboard addresses and in admin edits.
+  Cards are never saved — there is no saved-card option anywhere
+- Coupon management; admin sidebar matches the storefront design with a
+  mobile drawer
 - Guarded to the admin role on both the page and the API
 
 ### Backend (Next.js API routes)

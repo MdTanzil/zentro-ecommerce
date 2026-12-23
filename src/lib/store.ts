@@ -1,6 +1,7 @@
-import { blogPosts, brands, categories, products as seedProducts } from "./data";
+import { blogPosts, brands, categories as seedCategories, products as seedProducts } from "./data";
 import { hashPassword } from "./auth";
-import type { Address, Coupon, Order, Product, Review, User } from "./types";
+import type { Address, Category, Coupon, Order, Product, Review, User } from "./types";
+import { defaultSiteContent, type SiteContent } from "./site-content";
 
 /**
  * Data layer.
@@ -17,6 +18,7 @@ import type { Address, Coupon, Order, Product, Review, User } from "./types";
  */
 
 interface Store {
+  categories: Category[];
   products: Product[];
   users: User[];
   orders: Order[];
@@ -26,6 +28,8 @@ interface Store {
   newsletter: string[];
   supportTickets: { id: string; email: string; subject: string; message: string; at: string }[];
   orderSeq: number;
+  nextOrderId: number;
+  settings: SiteContent;
 }
 
 function seedUsers(): User[] {
@@ -66,8 +70,8 @@ function seedOrders(): Order[] {
     const shipping = subtotal >= 5000 ? 0 : 120;
     const created = new Date(Date.now() - daysAgo * 86400000);
     return {
-      id: `ord-${number}`, number, userId, email, customerName: name,
-      phone: "+8801712345678", address: "House 12, Road 5, Dhanmondi",
+      seqId: 0, id: `ord-${number}`, number, userId, email, customerName: name,
+      phone: "+8801712345678", address: "House 12, Road 5, Dhanmondi", zone: "INSIDE_DHAKA", district: "Dhaka",
       city: "Dhaka", area: "Dhanmondi", postalCode: "1205",
       items, subtotal, shipping, discount: 0, tax: 0, total: subtotal + shipping,
       couponCode: null, paymentMethod,
@@ -89,7 +93,7 @@ function seedOrders(): Order[] {
       expectedAt: new Date(created.getTime() + 3 * 86400000).toISOString(),
     };
   };
-  return [
+  const list: Order[] = [
     mk("ZNT96459761", "u-customer", "customer@zentro.com.bd", "Kevin Gilbert",
       [item("sony-wh-1000xm5", 1), item("airpods-pro-2", 1)], "ON_THE_ROAD", 1, "COD"),
     mk("ZNT96459755", "u-customer", "customer@zentro.com.bd", "Kevin Gilbert",
@@ -101,6 +105,11 @@ function seedOrders(): Order[] {
     mk("ZNT96459762", null, "guest@example.com", "Tanvir Hasan",
       [item("xiaomi-redmi-note-13-pro", 2)], "PACKAGING", 2, "COD"),
   ];
+  // Sequential IDs in creation order: oldest order is #1, then 2, 3, ...
+  [...list]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .forEach((o, i) => { o.seqId = i + 1; });
+  return list;
 }
 
 function seedReviews(): Review[] {
@@ -129,6 +138,7 @@ function seedReviews(): Review[] {
 
 function createStore(): Store {
   return {
+    categories: structuredClone(seedCategories),
     products: structuredClone(seedProducts),
     users: seedUsers(),
     orders: seedOrders(),
@@ -142,17 +152,19 @@ function createStore(): Store {
       {
         id: "addr1", userId: "u-customer", label: "Home", name: "Kevin Gilbert",
         phone: "+8801712345678", address: "House 12, Road 5, Dhanmondi",
-        city: "Dhaka", area: "Dhanmondi", postalCode: "1205", isDefault: true,
+        city: "Dhaka", area: "Dhanmondi", postalCode: "1205", zone: "INSIDE_DHAKA", district: "Dhaka", isDefault: true,
       },
       {
         id: "addr2", userId: "u-customer", label: "Office", name: "Kevin Gilbert",
         phone: "+8801712345678", address: "Level 8, Gulshan Avenue",
-        city: "Dhaka", area: "Gulshan", postalCode: "1212", isDefault: false,
+        city: "Dhaka", area: "Gulshan", postalCode: "1212", zone: "INSIDE_DHAKA", district: "Dhaka", isDefault: false,
       },
     ],
     newsletter: [],
     supportTickets: [],
     orderSeq: 96459780,
+    nextOrderId: 6,
+    settings: { ...defaultSiteContent },
   };
 }
 
@@ -160,7 +172,7 @@ const globalStore = globalThis as unknown as { __zentroStore?: Store };
 export const store: Store = globalStore.__zentroStore ?? createStore();
 globalStore.__zentroStore = store;
 
-export { categories, brands, blogPosts };
+export { brands, blogPosts };
 
 export function getProductBySlug(slug: string): Product | undefined {
   return store.products.find((p) => p.slug === slug);
@@ -195,8 +207,17 @@ export async function persistOrder(order: Order): Promise<void> {
   try {
     await db.order.upsert({
       where: { number: order.number },
-      update: { status: order.status, paymentStatus: order.paymentStatus },
+      update: {
+        email: order.email, customerName: order.customerName, phone: order.phone,
+        address: order.address, city: order.city, area: order.area,
+        postalCode: order.postalCode, subtotal: order.subtotal, shipping: order.shipping,
+        discount: order.discount, tax: order.tax, total: order.total,
+        couponCode: order.couponCode, paymentMethod: order.paymentMethod,
+        status: order.status, paymentStatus: order.paymentStatus,
+        transactionId: order.transactionId, activity: order.activity as never,
+      },
       create: {
+        id: order.seqId,
         number: order.number, email: order.email, customerName: order.customerName,
         phone: order.phone, address: order.address, city: order.city, area: order.area,
         postalCode: order.postalCode, subtotal: order.subtotal, shipping: order.shipping,

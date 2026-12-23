@@ -15,7 +15,7 @@ import type { Product, Review } from "@/lib/types";
 
 export function ProductDetail({ product }: { product: Product }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, toggleCompare, isWishlisted, markViewed, user, toast } = useShop();
+  const { addToCart, toggleWishlist, toggleCompare, isWishlisted, isCompared, markViewed, user, toast } = useShop();
   const [image, setImage] = useState(0);
   const [qty, setQty] = useState(1);
   const [color, setColor] = useState(product.colors[0]);
@@ -155,13 +155,38 @@ export function ProductDetail({ product }: { product: Product }) {
             </button>
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-5 text-sm">
-            <button onClick={() => toggleWishlist(product)} className="flex items-center gap-1.5 text-ink-700 hover:text-primary-500">
-              <Heart size={16} className={isWishlisted(product.id) ? "fill-primary-500 text-primary-500" : ""} /> Add to Wishlist
+          <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+            <button
+              onClick={() => toggleWishlist(product)}
+              aria-pressed={isWishlisted(product.id)}
+              className={cn(
+                "flex items-center gap-2 rounded-sm border px-4 py-2.5 font-medium transition",
+                isWishlisted(product.id)
+                  ? "border-primary-500 bg-primary-50 text-primary-600"
+                  : "border-ink-100 text-ink-700 hover:border-primary-500 hover:text-primary-600"
+              )}
+            >
+              <Heart size={16} className={isWishlisted(product.id) ? "fill-primary-500 text-primary-500" : ""} />
+              {isWishlisted(product.id) ? "Added to Wishlist" : "Add to Wishlist"}
             </button>
-            <button onClick={() => toggleCompare(product)} className="flex items-center gap-1.5 text-ink-700 hover:text-primary-500">
-              <GitCompareArrows size={16} /> Add to Compare
+            <button
+              onClick={() => toggleCompare(product)}
+              aria-pressed={isCompared(product.id)}
+              className={cn(
+                "flex items-center gap-2 rounded-sm border px-4 py-2.5 font-medium transition",
+                isCompared(product.id)
+                  ? "border-secondary-500 bg-secondary-50 text-secondary-600"
+                  : "border-ink-100 text-ink-700 hover:border-secondary-500 hover:text-secondary-600"
+              )}
+            >
+              {isCompared(product.id) ? <Check size={16} /> : <GitCompareArrows size={16} />}
+              {isCompared(product.id) ? "Added to Compare" : "Add to Compare"}
             </button>
+            {isCompared(product.id) && (
+              <Link href="/compare" className="font-medium text-secondary-500 hover:underline">
+                View Compare →
+              </Link>
+            )}
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-4 text-sm text-ink-600">

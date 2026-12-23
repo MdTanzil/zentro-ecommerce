@@ -31,7 +31,8 @@ export async function POST(req: NextRequest) {
     id: `addr-${Date.now()}`, userId: user.id,
     label: body.label || "Home", name: body.name, phone: body.phone || "",
     address: body.address, city: body.city, area: body.area || "",
-    postalCode: body.postalCode || "", isDefault: !!body.isDefault,
+    postalCode: body.postalCode || "", zone: body.zone, district: body.district,
+    isDefault: !!body.isDefault,
   };
   store.addresses.push(address);
   return NextResponse.json({ address }, { status: 201 });

@@ -21,7 +21,7 @@ const TOPICS = [
 
 export default function SupportPage() {
   const router = useRouter();
-  const { toast } = useShop();
+  const { toast, content } = useShop();
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({ email: "", subject: "", message: "" });
   const [busy, setBusy] = useState(false);
@@ -53,7 +53,7 @@ export default function SupportPage() {
       <section className="bg-ink-50/60 py-10 lg:py-14">
         <div className="container-x flex flex-col items-center text-center">
           <span className="badge bg-primary-500 text-white">Help Center</span>
-          <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Hello, How we can help you!</h1>
+          <h1 className="mt-3 text-3xl font-bold sm:text-4xl">{content.supportTitle}</h1>
           <form onSubmit={searchHelp} className="mt-6 flex w-full max-w-xl overflow-hidden rounded-sm border border-ink-100 bg-white">
             <input value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search help topics..." className="w-full px-4 py-3 text-sm outline-none" aria-label="Search help" />
@@ -84,9 +84,9 @@ export default function SupportPage() {
           <div className="space-y-4">
             <h2 className="text-xl font-semibold">Contact Us</h2>
             {[
-              { icon: Phone, title: "Call us now", body: "+880 9612-345678 (9 AM – 10 PM, every day)", href: "tel:+8809612345678" },
+              { icon: Phone, title: "Call us now", body: `${content.supportPhone} (9 AM – 10 PM, every day)`, href: `tel:${content.supportPhone.replace(/[^+\d]/g, "")}` },
               { icon: MessageCircle, title: "Chat with us", body: "Live chat from the Zentro app and website.", href: "/faqs" },
-              { icon: Mail, title: "Email us", body: "support@zentro.com.bd — reply within 24 hours.", href: "mailto:support@zentro.com.bd" },
+              { icon: Mail, title: "Email us", body: `${content.supportEmail} — reply within 24 hours.`, href: `mailto:${content.supportEmail}` },
             ].map((option) => (
               <a key={option.title} href={option.href} className="card flex items-center gap-4 p-5 transition hover:border-primary-500 hover:shadow-card">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-600">

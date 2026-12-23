@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useState } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Minus, Plus, Star, X } from "lucide-react";
 import { cn, formatBDT } from "@/lib/utils";
 
 /* shadcn/ui-style primitives, styled with the Figma design tokens. */
@@ -204,5 +204,30 @@ export function StatusPill({ status }: { status: string }) {
     <span className={cn("badge", map[status] ?? "bg-ink-50 text-ink-700")}>
       {status.replaceAll("_", " ")}
     </span>
+  );
+}
+
+export type SortDir = "asc" | "desc";
+
+export function SortHeader({
+  label, active, dir, onClick,
+}: { label: string; active: boolean; dir: SortDir; onClick: () => void }) {
+  return (
+    <th aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+      <button
+        type="button"
+        onClick={onClick}
+        title={`Sort by ${label}`}
+        className={cn(
+          "inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide transition hover:text-primary-600",
+          active ? "text-primary-600" : "text-ink-600"
+        )}
+      >
+        {label}
+        {active
+          ? (dir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)
+          : <ArrowUpDown size={13} className="text-ink-300" />}
+      </button>
+    </th>
   );
 }

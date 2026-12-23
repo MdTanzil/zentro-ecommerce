@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { brands, categories, popularTags } from "@/lib/data";
+import { brands, popularTags } from "@/lib/data";
+import { useShop } from "@/components/store-context";
 import { formatBDT } from "@/lib/utils";
 import { Breadcrumb } from "@/components/footer";
 import { ProductCard } from "@/components/product-card";
@@ -22,6 +23,7 @@ const PRICE_PRESETS = [
 ];
 
 function ShopInner() {
+  const { categories } = useShop();
   const params = useSearchParams();
   const [search, setSearch] = useState(params.get("search") || "");
   const [category, setCategory] = useState(params.get("category") || "");
@@ -42,6 +44,9 @@ function ShopInner() {
     setCategory(params.get("category") || "");
     setTag(params.get("tag") || "");
     setPage(1);
+    // Apply link filters (category/tag/search) for this visit only, then clean
+    // the URL so a page refresh returns to All products with nothing preselected.
+    if (params.toString()) window.history.replaceState(null, "", "/shop");
   }, [params]);
 
   const fetchProducts = useCallback(async () => {
@@ -76,7 +81,7 @@ function ShopInner() {
     selectedBrands.forEach((b) => chips.push({ label: b, clear: () => setSelectedBrands((x) => x.filter((y) => y !== b)) }));
     if (preset > 0) chips.push({ label: PRICE_PRESETS[preset].label, clear: () => setPreset(0) });
     return chips;
-  }, [category, tag, search, selectedBrands, preset]);
+  }, [category, tag, search, selectedBrands, preset, categories]);
 
   const filters = (
     <div className="space-y-7">

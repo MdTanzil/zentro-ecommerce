@@ -20,7 +20,7 @@ export const brands: Brand[] = [
 
 export const popularTags = [
   "Game", "iPhone", "TV", "Asus Laptops", "Macbook", "SSD", "Graphics Card",
-  "Power Bank", "Smart TV", "Speaker", "Tablet", "Microwave", "Samsung",
+  "Power Bank", "Smart TV", "Speaker", "Tablet", "Camera", "Samsung",
 ];
 
 type Seed = Partial<Product> & Pick<Product, "name" | "slug" | "brand" | "category" | "price" | "images">;

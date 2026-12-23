@@ -90,6 +90,8 @@ export interface OrderActivity {
 }
 
 export interface Order {
+  /** Sequential numeric order ID (1, 2, 3, ...) like a SQL auto-increment primary key. */
+  seqId: number;
   id: string;
   number: string;
   userId: string | null;
@@ -100,6 +102,8 @@ export interface Order {
   city: string;
   area: string;
   postalCode: string;
+  zone?: "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+  district?: string;
   items: OrderItem[];
   subtotal: number;
   shipping: number;
@@ -146,6 +150,8 @@ export interface Address {
   city: string;
   area: string;
   postalCode: string;
+  zone?: "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+  district?: string;
   isDefault: boolean;
 }
 

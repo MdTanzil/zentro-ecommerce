@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/api";
 import { persistOrder, store } from "@/lib/store";
 import type { Order } from "@/lib/types";
+import { isValidBdPhone } from "@/lib/bd-address";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,12 @@ export async function GET(req: NextRequest) {
   if (!number || !email) {
     return NextResponse.json({ error: "Order ID and email are required." }, { status: 400 });
   }
+  const numericId = Number(number.replace(/^#/, ""));
   const order = store.orders.find(
-    (o) => o.number.toUpperCase() === number && o.email.toLowerCase() === email
+    (o) =>
+      (o.number.toUpperCase() === number ||
+        (Number.isInteger(numericId) && o.seqId === numericId)) &&
+      o.email.toLowerCase() === email
   );
   if (!order) {
     return NextResponse.json({ error: "No order found with that ID and email." }, { status: 404 });
@@ -29,6 +34,8 @@ interface OrderBody {
   city: string;
   area: string;
   postalCode: string;
+  zone?: "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+  district?: string;
   paymentMethod: Order["paymentMethod"];
   transactionId?: string;
   couponCode?: string | null;
@@ -42,6 +49,9 @@ export async function POST(req: NextRequest) {
     if (!body[field]?.trim()) {
       return NextResponse.json({ error: `${field} is required.` }, { status: 400 });
     }
+  }
+  if (!isValidBdPhone(body.phone || "")) {
+    return NextResponse.json({ error: "Please enter a valid Bangladeshi mobile number (01XXXXXXXXX)." }, { status: 400 });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) {
     return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
@@ -81,7 +91,16 @@ export async function POST(req: NextRequest) {
       couponCode = coupon.code;
     }
   }
-  const shipping = subtotal - discount >= 5000 ? 0 : 120;
+  const zone = body.zone === "OUTSIDE_DHAKA" ? "OUTSIDE_DHAKA" : "INSIDE_DHAKA";
+  const charge = (v: string, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const freeOver = charge(store.settings.freeShippingThreshold, 5000);
+  const zoneCharge = zone === "INSIDE_DHAKA"
+    ? charge(store.settings.shippingInsideDhaka, 60)
+    : charge(store.settings.shippingOutsideDhaka, 120);
+  const shipping = freeOver > 0 && subtotal - discount >= freeOver ? 0 : zoneCharge;
   const tax = 0;
   const total = subtotal - discount + shipping + tax;
 
@@ -95,6 +114,7 @@ export async function POST(req: NextRequest) {
   const number = `ZNT${++store.orderSeq}`;
   const now = new Date();
   const order: Order = {
+    seqId: store.nextOrderId++,
     id: `ord-${number}`, number,
     userId: user?.id ?? null,
     email: body.email.trim().toLowerCase(),
@@ -102,6 +122,7 @@ export async function POST(req: NextRequest) {
     phone: body.phone.trim(),
     address: body.address.trim(),
     city: body.city.trim(), area: body.area.trim(),
+    zone, district: (body.district || (zone === "INSIDE_DHAKA" ? "Dhaka" : body.city)).trim(),
     postalCode: (body.postalCode || "").trim(),
     items, subtotal, shipping, discount, tax, total, couponCode,
     paymentMethod: body.paymentMethod,

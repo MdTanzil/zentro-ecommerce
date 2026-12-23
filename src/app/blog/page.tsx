@@ -4,13 +4,15 @@ import { Suspense, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MessageCircle, Search, User } from "lucide-react";
-import { blogPosts, categories } from "@/lib/data";
+import { blogPosts } from "@/lib/data";
+import { useShop } from "@/components/store-context";
 import { Breadcrumb } from "@/components/footer";
 import { EmptyState, Pagination } from "@/components/ui";
 
 const PER_PAGE = 6;
 
 function BlogInner() {
+  const { categories } = useShop();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);

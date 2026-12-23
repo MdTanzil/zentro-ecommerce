@@ -82,7 +82,7 @@ model Product {
 }
 
 model Order {
-  id              String      @id @default(cuid())
+  id              Int         @id @default(autoincrement())
   number          String      @unique
   userId          String?
   user            User?       @relation(fields: [userId], references: [id])
@@ -93,6 +93,8 @@ model Order {
   city            String
   area            String
   postalCode      String
+  zone            String      @default("INSIDE_DHAKA")
+  district        String?
   subtotal        Int
   shipping        Int
   discount        Int         @default(0)
@@ -111,7 +113,7 @@ model Order {
 
 model OrderItem {
   id        String  @id @default(cuid())
-  orderId   String
+  orderId   Int
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String?
   product   Product? @relation(fields: [productId], references: [id])
@@ -156,6 +158,8 @@ model Address {
   city       String
   area       String
   postalCode String
+  zone       String  @default("INSIDE_DHAKA")
+  district   String?
   isDefault  Boolean @default(false)
 }
 
@@ -167,4 +171,10 @@ model WishlistItem {
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

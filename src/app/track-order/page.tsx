@@ -57,7 +57,7 @@ function TrackInner() {
                 <div>
                   <label className="label" htmlFor="orderId">Order ID</label>
                   <input id="orderId" required value={number} onChange={(e) => setNumber(e.target.value)}
-                    className="input uppercase" placeholder="e.g. ZNT96459761" />
+                    className="input uppercase" placeholder="e.g. 5 or ZNT96459761" />
                 </div>
                 <div>
                   <label className="label" htmlFor="orderEmail">Order Email</label>

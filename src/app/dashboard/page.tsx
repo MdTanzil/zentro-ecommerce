@@ -90,7 +90,7 @@ export default function DashboardPage() {
             <tbody>
               {orders.slice(0, 5).map((o) => (
                 <tr key={o.id}>
-                  <td className="font-medium">#{o.number}</td>
+                  <td className="font-medium">#{o.seqId}<span className="block text-xs font-normal text-ink-500">{o.number}</span></td>
                   <td><StatusPill status={o.status} /></td>
                   <td>{formatDate(o.createdAt)}</td>
                   <td>{formatBDT(o.total)} ({o.items.reduce((s, i) => s + i.quantity, 0)} Products)</td>

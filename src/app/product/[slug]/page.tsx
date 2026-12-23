@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { categories } from "@/lib/data";
-import { getProductBySlug, relatedProducts } from "@/lib/store";
+import { getProductBySlug, relatedProducts, store } from "@/lib/store";
 import { Breadcrumb } from "@/components/footer";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetail } from "@/components/product-detail";
@@ -23,7 +22,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const product = getProductBySlug(slug);
   if (!product) notFound();
-  const category = categories.find((c) => c.slug === product.category);
+  const category = store.categories.find((c) => c.slug === product.category);
   const related = relatedProducts(product, 5);
 
   return (

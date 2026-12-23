@@ -8,6 +8,7 @@ import { Breadcrumb } from "@/components/footer";
 
 function SuccessInner() {
   const params = useSearchParams();
+  const id = params.get("id") || "";
   const number = params.get("number") || "";
   const email = params.get("email") || "";
   return (
@@ -17,8 +18,9 @@ function SuccessInner() {
         <CheckCircle2 size={72} strokeWidth={1.4} className="text-success-500" />
         <h1 className="mt-5 text-2xl font-semibold sm:text-3xl">Your order is successfully placed</h1>
         <p className="mt-3 max-w-md text-ink-600">
-          Thank you for shopping with Zentro. Your order number is{" "}
-          <strong className="text-ink-900">#{number}</strong>. We will call you shortly to confirm delivery.
+          Thank you for shopping with Zentro. Your order ID is{" "}
+          <strong className="text-ink-900">#{id}</strong>
+          {number && <> (tracking code <strong className="text-ink-900">{number}</strong>)</>}. We will call you shortly to confirm delivery.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link href="/dashboard" className="btn-outline"><LayoutDashboard size={15} /> Go to Dashboard</Link>

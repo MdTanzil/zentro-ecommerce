@@ -71,7 +71,7 @@ export default function AdminDashboardPage() {
               <tbody>
                 {recentOrders.map((o) => (
                   <tr key={o.id}>
-                    <td className="font-medium">#{o.number}</td>
+                    <td className="font-medium">#{o.seqId} <span className="text-xs font-normal text-ink-500">{o.number}</span></td>
                     <td>{o.customerName}</td>
                     <td><StatusPill status={o.status} /></td>
                     <td>{formatDate(o.createdAt)}</td>

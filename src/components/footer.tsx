@@ -3,13 +3,13 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, CreditCard, Mail, MapPin, Phone, Smartphone } from "lucide-react";
-import { categories, popularTags } from "@/lib/data";
+import { popularTags } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Logo } from "./header";
 import { useShop } from "./store-context";
 
 export function Newsletter() {
-  const { toast } = useShop();
+  const { toast, content } = useShop();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -32,10 +32,8 @@ export function Newsletter() {
   return (
     <section className="bg-secondary-800 py-12 text-white">
       <div className="container-x flex flex-col items-center text-center">
-        <h2 className="text-2xl font-semibold sm:text-3xl">Subscribe to our newsletter</h2>
-        <p className="mt-2 max-w-xl text-sm text-white/70">
-          Get weekly deals, new arrivals and exclusive coupon codes for electronics in Bangladesh. No spam, ever.
-        </p>
+        <h2 className="text-2xl font-semibold sm:text-3xl">{content.newsletterTitle}</h2>
+        <p className="mt-2 max-w-xl text-sm text-white/70">{content.newsletterText}</p>
         <form onSubmit={submit} className="mt-6 flex w-full max-w-lg overflow-hidden rounded-sm bg-white p-1">
           <input
             type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
@@ -73,22 +71,23 @@ function FooterColumn({ title, children }: { title: string; children: React.Reac
 }
 
 export function Footer() {
+  const { categories, content } = useShop();
   return (
     <footer className="bg-ink-900 text-white">
       <div className="container-x grid gap-2 py-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr] lg:gap-8 lg:py-14">
         <div className="pb-4 lg:pb-0">
           <Logo />
-          <p className="mt-4 text-sm text-ink-300">Everything you need, at the center.</p>
+          <p className="mt-4 text-sm text-ink-300">{content.footerAbout}</p>
           <div className="mt-4 space-y-2 text-sm">
             <p className="text-ink-400">Customer Supports:</p>
-            <a href="tel:+8809612345678" className="flex items-center gap-2 font-semibold hover:text-primary-400">
-              <Phone size={15} /> +880 9612-345678
+            <a href={`tel:${content.supportPhone.replace(/[^+\d]/g, "")}`} className="flex items-center gap-2 font-semibold hover:text-primary-400">
+              <Phone size={15} /> {content.supportPhone}
             </a>
             <p className="flex items-start gap-2 text-ink-300">
-              <MapPin size={15} className="mt-0.5 shrink-0" /> House 12, Road 5, Dhanmondi, Dhaka 1205, Bangladesh
+              <MapPin size={15} className="mt-0.5 shrink-0" /> {content.footerAddress}
             </p>
-            <a href="mailto:support@zentro.com.bd" className="flex items-center gap-2 text-ink-300 hover:text-primary-400">
-              <Mail size={15} /> support@zentro.com.bd
+            <a href={`mailto:${content.supportEmail}`} className="flex items-center gap-2 text-ink-300 hover:text-primary-400">
+              <Mail size={15} /> {content.supportEmail}
             </a>
           </div>
         </div>
@@ -137,7 +136,7 @@ export function Footer() {
 
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col items-center justify-between gap-3 py-4 text-sm text-ink-400 sm:flex-row">
-          <p>Zentro eCommerce © {new Date().getFullYear()}. All rights reserved.</p>
+          <p>{content.copyrightText.replace("{year}", String(new Date().getFullYear()))}</p>
           <div className="flex items-center gap-2">
             <CreditCard size={18} />
             {["VISA", "Mastercard", "bKash", "Nagad", "COD"].map((m) => (

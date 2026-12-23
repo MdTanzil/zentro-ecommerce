@@ -7,10 +7,12 @@ import { ArrowLeft, ArrowRight, ShoppingCart, X } from "lucide-react";
 import { Breadcrumb } from "@/components/footer";
 import { EmptyState, QuantityStepper } from "@/components/ui";
 import { useShop } from "@/components/store-context";
-import { formatBDT } from "@/lib/utils";
+import { cn, formatBDT } from "@/lib/utils";
+import type { DeliveryZone } from "@/lib/bd-address";
 
 export default function CartPage() {
-  const { cart, cartSubtotal, updateCartQty, removeFromCart, toast } = useShop();
+  const { cart, cartSubtotal, updateCartQty, removeFromCart, toast, content } = useShop();
+  const [zone, setZone] = useState<DeliveryZone>("INSIDE_DHAKA");
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
   const [applying, setApplying] = useState(false);
@@ -19,11 +21,26 @@ export default function CartPage() {
     try {
       const saved = localStorage.getItem("zentro-coupon");
       if (saved) setCoupon(JSON.parse(saved));
+      const savedZone = localStorage.getItem("zentro-zone");
+      if (savedZone === "OUTSIDE_DHAKA" || savedZone === "INSIDE_DHAKA") setZone(savedZone);
     } catch { /* ignore */ }
   }, []);
 
   const discount = coupon ? Math.min(coupon.discount, cartSubtotal) : 0;
-  const shipping = cartSubtotal - discount >= 5000 || cart.length === 0 ? 0 : 120;
+  const charge = (v: string, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const freeOver = charge(content.freeShippingThreshold, 5000);
+  const zoneCharge = zone === "INSIDE_DHAKA"
+    ? charge(content.shippingInsideDhaka, 60)
+    : charge(content.shippingOutsideDhaka, 120);
+  const freeShipping = freeOver > 0 && cartSubtotal - discount >= freeOver;
+  const shipping = cart.length === 0 || freeShipping ? 0 : zoneCharge;
+  const pickZone = (z: DeliveryZone) => {
+    setZone(z);
+    try { localStorage.setItem("zentro-zone", z); } catch { /* ignore */ }
+  };
   const total = cartSubtotal - discount + shipping;
 
   const applyCoupon = async (e: FormEvent) => {
@@ -109,18 +126,37 @@ export default function CartPage() {
             <div className="space-y-5 lg:sticky lg:top-40">
               <div className="card p-5">
                 <h2 className="font-semibold uppercase tracking-wide">Cart Totals</h2>
+                <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Delivery zone">
+                  {([
+                    { zone: "INSIDE_DHAKA", label: "Inside Dhaka" },
+                    { zone: "OUTSIDE_DHAKA", label: "Outside Dhaka" },
+                  ] as const).map((option) => (
+                    <label key={option.zone}
+                      className={cn("flex cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 py-2 text-[13px] font-semibold transition",
+                        zone === option.zone ? "border-primary-500 bg-primary-50 text-primary-600" : "border-ink-100 text-ink-700 hover:border-primary-300")}>
+                      <input type="radio" name="cart-zone" checked={zone === option.zone}
+                        onChange={() => pickZone(option.zone)} className="accent-primary-500" />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
                 <dl className="mt-4 space-y-2.5 text-sm">
                   <div className="flex justify-between"><dt className="text-ink-600">Sub-total</dt><dd className="font-medium">{formatBDT(cartSubtotal)}</dd></div>
-                  <div className="flex justify-between"><dt className="text-ink-600">Shipping</dt><dd className="font-medium">{shipping === 0 ? "Free" : formatBDT(shipping)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-ink-600">Shipping ({zone === "INSIDE_DHAKA" ? "Inside Dhaka" : "Outside Dhaka"})</dt><dd className="font-medium">{shipping === 0 ? "Free" : formatBDT(shipping)}</dd></div>
                   <div className="flex justify-between"><dt className="text-ink-600">Discount</dt><dd className="font-medium text-success-500">-{formatBDT(discount)}</dd></div>
                   <div className="flex justify-between"><dt className="text-ink-600">Tax</dt><dd className="font-medium">{formatBDT(0)}</dd></div>
                   <div className="flex justify-between border-t border-ink-100 pt-3 text-base">
                     <dt className="font-semibold">Total</dt><dd className="font-bold">{formatBDT(total)}</dd>
                   </div>
                 </dl>
-                {shipping > 0 && (
+                {shipping > 0 && freeOver > 0 && (
                   <p className="mt-3 rounded-sm bg-secondary-50 px-3 py-2 text-xs text-secondary-600">
-                    Add {formatBDT(5000 - (cartSubtotal - discount))} more for free delivery.
+                    Add {formatBDT(freeOver - (cartSubtotal - discount))} more for free delivery.
+                  </p>
+                )}
+                {freeShipping && cart.length > 0 && (
+                  <p className="mt-3 rounded-sm bg-success-50 px-3 py-2 text-xs text-green-700">
+                    Free delivery applied (order over {formatBDT(freeOver)}).
                   </p>
                 )}
                 <Link href="/checkout" className="btn-primary mt-5 w-full">Proceed to Checkout <ArrowRight size={15} /></Link>

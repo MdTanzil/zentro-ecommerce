@@ -6,6 +6,7 @@ import { Check, ClipboardCheck, Package, PackageCheck, Truck } from "lucide-reac
 import { StatusPill } from "./ui";
 import { cn, formatBDT, formatDate } from "@/lib/utils";
 import type { Order } from "@/lib/types";
+import { zoneLabel } from "@/lib/bd-address";
 
 const STEPS = [
   { status: "PENDING", label: "Order Placed", icon: ClipboardCheck },
@@ -67,7 +68,7 @@ export function OrderDetailsView({ order }: { order: Order }) {
     <div className="space-y-6">
       <div className="card p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-semibold">#{order.number}</h2>
+          <h2 className="text-lg font-semibold">Order #{order.seqId} <span className="text-sm font-normal text-ink-500">({order.number})</span></h2>
           <StatusPill status={order.status} />
           <span className="text-sm text-ink-600">
             {order.items.reduce((s, i) => s + i.quantity, 0)} Products · Order placed on {formatDate(order.createdAt)}
@@ -123,7 +124,11 @@ export function OrderDetailsView({ order }: { order: Order }) {
           <div className="card p-5">
             <h3 className="font-semibold">Billing / Shipping Address</h3>
             <p className="mt-3 text-sm font-medium">{order.customerName}</p>
-            <p className="text-sm text-ink-600">{order.address}, {order.area}, {order.city} {order.postalCode}</p>
+            <p className="text-sm text-ink-600">{order.address}, {order.area}, {order.district ?? order.city} {order.postalCode}</p>
+            <p className="mt-2 text-sm">
+              <span className="badge bg-secondary-50 text-secondary-600">{zoneLabel(order.zone)}</span>
+              <span className="ml-2 text-ink-600">Zila: {order.district ?? order.city} · Thana/Area: {order.area}</span>
+            </p>
             <p className="mt-2 text-sm text-ink-600">Phone: {order.phone}</p>
             <p className="text-sm text-ink-600">Email: {order.email}</p>
           </div>

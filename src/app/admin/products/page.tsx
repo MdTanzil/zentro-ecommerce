@@ -4,18 +4,28 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
-import { Modal, Price } from "@/components/ui";
+import { Modal, Pagination, Price, SortHeader, type SortDir } from "@/components/ui";
 import { useShop } from "@/components/store-context";
-import { brands, categories } from "@/lib/data";
+import { brands } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/lib/types";
 
+const PER_PAGE = 10;
+
 export default function AdminProductsPage() {
-  const { toast } = useShop();
+  const { toast, categories } = useShop();
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sortKey, setSortKey] = useState<"name" | "price" | "stock">("name");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const toggleSort = (key: typeof sortKey) => {
+    if (key === sortKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(key); setSortDir(key === "name" ? "asc" : "desc"); }
+    setPage(1);
+  };
 
   const load = () => {
     fetch("/api/admin/products").then((r) => r.json()).then((d) => setProducts(d.products ?? [])).catch(() => {});
@@ -26,6 +36,13 @@ export default function AdminProductsPage() {
     () => products.filter((p) => `${p.name} ${p.brand} ${p.sku}`.toLowerCase().includes(search.toLowerCase())),
     [products, search]
   );
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
+  const sorted = useMemo(() => [...filtered].sort((a, b) => {
+    const cmp = sortKey === "name" ? a.name.localeCompare(b.name) : a[sortKey] - b[sortKey];
+    return sortDir === "asc" ? cmp : -cmp;
+  }), [filtered, sortKey, sortDir]);
+  const paged = sorted.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -68,15 +85,21 @@ export default function AdminProductsPage() {
       </div>
       <div className="relative mt-5 max-w-md">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, brand or SKU..."
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search by name, brand or SKU..."
           className="input pl-9" aria-label="Search products" />
       </div>
 
       <div className="card mt-5 overflow-x-auto">
         <table className="table-base min-w-[820px]">
-          <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Sold</th><th>Rating</th><th>Actions</th></tr></thead>
+          <thead><tr>
+              <SortHeader label="Product" active={sortKey === "name"} dir={sortDir} onClick={() => toggleSort("name")} />
+              <th>Category</th>
+              <SortHeader label="Price" active={sortKey === "price"} dir={sortDir} onClick={() => toggleSort("price")} />
+              <SortHeader label="Stock" active={sortKey === "stock"} dir={sortDir} onClick={() => toggleSort("stock")} />
+              <th>Sold</th><th>Rating</th><th>Actions</th>
+            </tr></thead>
           <tbody>
-            {filtered.map((p) => (
+            {paged.map((p) => (
               <tr key={p.id}>
                 <td>
                   <div className="flex items-center gap-3">
@@ -108,8 +131,17 @@ export default function AdminProductsPage() {
                 </td>
               </tr>
             ))}
+            {paged.length === 0 && (
+              <tr><td colSpan={7} className="py-8 text-center text-ink-600">No products match your search.</td></tr>
+            )}
           </tbody>
         </table>
+      </div>
+      <div className="mt-5 flex flex-col items-center justify-between gap-3 sm:flex-row">
+        <p className="text-sm text-ink-600">
+          Showing {filtered.length === 0 ? 0 : (page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, filtered.length)} of {filtered.length} products
+        </p>
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
       </div>
 
       <Modal open={!!editing} onClose={() => setEditing(null)} wide>

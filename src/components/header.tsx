@@ -9,19 +9,20 @@ import {
   LayoutDashboard, LogOut, MapPin, Menu, Package, Phone, Search, ShieldCheck,
   ShoppingCart, Twitter, User, X, Youtube,
 } from "lucide-react";
-import { categories } from "@/lib/data";
 import { cn, formatBDT } from "@/lib/utils";
 import { useShop } from "./store-context";
 import type { Product } from "@/lib/types";
 
 export function Logo({ dark = false, small = false }: { dark?: boolean; small?: boolean }) {
+  const { content } = useShop();
+  const name = content.storeName || "Zentro";
   return (
-    <Link href="/" className="flex items-center gap-2" aria-label="Zentro home">
+    <Link href="/" className="flex items-center gap-2" aria-label={`${name} home`}>
       <span className={cn("flex items-center justify-center rounded-full bg-primary-500 font-extrabold text-white", small ? "h-8 w-8 text-lg" : "h-10 w-10 text-xl")}>
-        Z
+        {name.charAt(0).toUpperCase()}
       </span>
       <span className={cn("font-extrabold uppercase tracking-wide", small ? "text-xl" : "text-2xl", dark ? "text-ink-900" : "text-white")}>
-        Zentro
+        {name}
       </span>
     </Link>
   );
@@ -104,7 +105,7 @@ function IconBadge({ count }: { count: number }) {
 }
 
 export function Header() {
-  const { cart, cartCount, cartSubtotal, wishlist, compare, user, logout } = useShop();
+  const { cart, cartCount, cartSubtotal, wishlist, compare, user, logout, categories, content } = useShop();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -125,7 +126,7 @@ export function Header() {
       {/* Topbar */}
       <div className="bg-secondary-800 text-white">
         <div className="container-x flex h-10 items-center justify-between text-[13px]">
-          <p className="truncate">Welcome to Zentro online eCommerce store.</p>
+          <p className="truncate">{content.topbarText}</p>
           <div className="hidden items-center gap-4 md:flex">
             <span className="flex items-center gap-2 text-white/80">
               Follow us:
@@ -297,8 +298,8 @@ export function Header() {
               )}
             </Link>
           ))}
-          <a href="tel:+8809612345678" className="ml-auto flex items-center gap-2 py-3 text-sm font-medium">
-            <Phone size={16} /> +880 9612-345678
+          <a href={`tel:${content.supportPhone.replace(/[^+\d]/g, "")}`} className="ml-auto flex items-center gap-2 py-3 text-sm font-medium">
+            <Phone size={16} /> {content.supportPhone}
           </a>
         </div>
       </nav>

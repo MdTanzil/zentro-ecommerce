@@ -3,7 +3,7 @@ import Link from "next/link";
 import {
   ArrowRight, Headset, PackageCheck, RotateCcw, ShieldCheck, Truck,
 } from "lucide-react";
-import { blogPosts, categories, store } from "@/lib/store";
+import { blogPosts, store } from "@/lib/store";
 import { formatBDT } from "@/lib/utils";
 import { CompactProduct, ProductCard } from "@/components/product-card";
 import { DealCountdown, HeroPriceBadge, LargeDealCard, TabbedProducts } from "@/components/home-sections";
@@ -18,6 +18,7 @@ const features = [
 ];
 
 export default function HomePage() {
+  const c = store.settings;
   const products = store.products;
   const bySlug = (slug: string) => products.find((p) => p.slug === slug)!;
   const hero = bySlug("playstation-5-slim");
@@ -35,13 +36,11 @@ export default function HomePage() {
         <div className="relative overflow-hidden rounded-md bg-ink-50 lg:col-span-2">
           <div className="grid items-center gap-4 p-6 sm:grid-cols-2 sm:p-10">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wider text-secondary-500">— The best place to play</p>
-              <h1 className="mt-2 text-4xl font-bold leading-tight sm:text-5xl">PlayStation 5 Consoles</h1>
-              <p className="mt-3 text-ink-600">
-                Next-gen gaming with official warranty, cash on delivery and fast shipping anywhere in Bangladesh.
-              </p>
+              <p className="text-sm font-bold uppercase tracking-wider text-secondary-500">{c.heroEyebrow}</p>
+              <h1 className="mt-2 text-4xl font-bold leading-tight sm:text-5xl">{c.heroTitle}</h1>
+<p className="mt-3 text-ink-600">{c.heroSubtitle}</p>
               <Link href={`/product/${hero.slug}`} className="btn-primary mt-5">
-                Shop Now <ArrowRight size={15} />
+                {c.heroButton} <ArrowRight size={15} />
               </Link>
               <div className="mt-6 flex gap-1.5">
                 <span className="h-2 w-6 rounded-full bg-ink-900" />
@@ -61,13 +60,14 @@ export default function HomePage() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <div className="relative overflow-hidden rounded-md bg-ink-900 p-6 text-white">
-            <p className="text-xs font-bold uppercase tracking-wider text-warning-500">Summer Sales</p>
-            <h3 className="mt-1.5 text-xl font-semibold">New Google Pixel 8 Pro</h3>
-            <p className="mt-1 text-sm text-white/70">{formatBDT(98999)} with official warranty</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-warning-500">{c.promo1Label}</p>
+            <h3 className="mt-1.5 text-xl font-semibold">{c.promo1Title}</h3>
+            <p className="mt-1 text-sm text-white/70">{formatBDT(98999)} {c.promo1Text}</p>
             <Link href="/product/google-pixel-8-pro" className="btn-primary mt-4">Shop Now <ArrowRight size={14} /></Link>
           </div>
           <div className="relative overflow-hidden rounded-md bg-ink-50 p-6">
-            <h3 className="text-xl font-semibold">Xiaomi Buds 4 Pro</h3>
+            <h3 className="text-xl font-semibold">{c.promo2Title}</h3>
+            <p className="mt-1 text-sm text-ink-600">{c.promo2Text}</p>
             <p className="mt-1 text-sm font-semibold text-secondary-500">{formatBDT(8999)}</p>
             <Link href="/product/xiaomi-buds-4-pro" className="btn-secondary mt-4">Shop Now <ArrowRight size={14} /></Link>
           </div>
@@ -92,7 +92,7 @@ export default function HomePage() {
       {/* Best Deals */}
       <section className="container-x py-10 lg:py-14">
         <div className="flex flex-wrap items-center gap-4">
-          <h2 className="section-title">Best Deals</h2>
+          <h2 className="section-title">{c.bestDealsTitle}</h2>
           <DealCountdown />
           <Link href="/shop" className="ml-auto flex items-center gap-1 text-sm font-medium text-secondary-500 hover:underline">
             Browse All Products <ArrowRight size={14} />
@@ -109,9 +109,9 @@ export default function HomePage() {
       {/* Categories */}
       <section className="bg-ink-50/60 py-10 lg:py-14">
         <div className="container-x">
-          <h2 className="section-title text-center">Shop with Categories</h2>
+          <h2 className="section-title text-center">{c.categoriesTitle}</h2>
           <div className="no-scrollbar mt-6 flex gap-4 overflow-x-auto pb-1 lg:grid lg:grid-cols-6 lg:overflow-visible">
-            {categories.slice(0, 6).map((c) => (
+            {store.categories.slice(0, 6).map((c) => (
               <Link key={c.slug} href={`/shop?category=${c.slug}`}
                 className="group w-40 shrink-0 rounded-md border border-ink-100 bg-white p-4 text-center transition hover:border-primary-500 hover:shadow-card lg:w-auto">
                 <span className="relative mx-auto block aspect-[4/3] overflow-hidden rounded-sm bg-ink-50">
@@ -127,7 +127,7 @@ export default function HomePage() {
       {/* Featured Products */}
       <section className="container-x py-10 lg:py-14">
         <TabbedProducts
-          title="Featured Products"
+          title={c.featuredTitle}
           tabs={[
             { label: "All Product", category: "all" },
             { label: "Smart Phone", category: "smartphone" },
@@ -142,16 +142,16 @@ export default function HomePage() {
       {/* Promo banners */}
       <section className="container-x grid gap-4 pb-10 md:grid-cols-2 lg:pb-14">
         <div className="rounded-md bg-secondary-50 p-6 sm:p-8">
-          <span className="badge bg-secondary-500 text-white">Introducing</span>
-          <h3 className="mt-3 text-2xl font-semibold">New Apple Watch Series 9</h3>
-          <p className="mt-1 text-ink-600">Brighter display, double tap, carbon neutral case.</p>
+          <span className="badge bg-secondary-500 text-white">{c.banner1Label}</span>
+          <h3 className="mt-3 text-2xl font-semibold">{c.banner1Title}</h3>
+          <p className="mt-1 text-ink-600">{c.banner1Text}</p>
           <p className="mt-2 font-semibold text-secondary-600">{formatBDT(52999)}</p>
           <Link href="/product/apple-watch-series-9" className="btn-primary mt-4">Shop Now <ArrowRight size={14} /></Link>
         </div>
         <div className="rounded-md bg-ink-900 p-6 text-white sm:p-8">
-          <span className="badge bg-warning-500 text-ink-900">Introducing New</span>
-          <h3 className="mt-3 text-2xl font-semibold">Xiaomi Redmi Note 13 Pro</h3>
-          <p className="mt-1 text-white/70">200MP camera, AMOLED display, 67W turbo charging.</p>
+          <span className="badge bg-warning-500 text-ink-900">{c.banner2Label}</span>
+          <h3 className="mt-3 text-2xl font-semibold">{c.banner2Title}</h3>
+          <p className="mt-1 text-white/70">{c.banner2Text}</p>
           <p className="mt-2 font-semibold text-warning-500">{formatBDT(34999)}</p>
           <Link href="/product/xiaomi-redmi-note-13-pro" className="btn-primary mt-4">Shop Now <ArrowRight size={14} /></Link>
         </div>
@@ -161,7 +161,7 @@ export default function HomePage() {
       <section className="container-x pb-10 lg:pb-14">
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
           <TabbedProducts
-            title="Computer Accessories"
+            title={c.accessoriesTitle}
             layout="top"
             tabs={[
               { label: "All Product", category: "all" },
@@ -193,10 +193,8 @@ export default function HomePage() {
         <div className="grid items-center gap-6 overflow-hidden rounded-md bg-ink-50 p-6 sm:p-10 lg:grid-cols-2">
           <div>
             <span className="badge bg-secondary-500 text-white">Save up to {formatBDT(30000)}</span>
-            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">MacBook Pro</h2>
-            <p className="mt-2 max-w-md text-ink-600">
-              Apple M3 power for creators and professionals, with official Apple warranty in Bangladesh.
-            </p>
+            <h2 className="mt-3 text-3xl font-bold sm:text-4xl">{c.wideBannerTitle}</h2>
+<p className="mt-2 max-w-md text-ink-600">{c.wideBannerText}</p>
             <Link href="/product/macbook-pro-14-m3" className="btn-primary mt-5">Shop Now <ArrowRight size={15} /></Link>
           </div>
           <div className="relative">
@@ -213,10 +211,10 @@ export default function HomePage() {
       {/* Four column lists */}
       <section className="container-x grid gap-8 pb-10 sm:grid-cols-2 lg:pb-14 xl:grid-cols-4">
         {[
-          { title: "Flash Sale Today", items: flashSale },
-          { title: "Best Sellers", items: bestSellers },
-          { title: "Top Rated", items: topRated },
-          { title: "New Arrival", items: newArrival },
+          { title: c.flashSaleTitle, items: flashSale },
+          { title: c.bestSellersTitle, items: bestSellers },
+          { title: c.topRatedTitle, items: topRated },
+          { title: c.newArrivalTitle, items: newArrival },
         ].map((col) => (
           <div key={col.title}>
             <h3 className="text-base font-semibold uppercase tracking-wide">{col.title}</h3>
@@ -231,7 +229,7 @@ export default function HomePage() {
       <section className="bg-ink-50/60 py-10 lg:py-14">
         <div className="container-x">
           <div className="flex items-center justify-between">
-            <h2 className="section-title">Latest News</h2>
+            <h2 className="section-title">{c.latestNewsTitle}</h2>
             <Link href="/blog" className="flex items-center gap-1 text-sm font-medium text-secondary-500 hover:underline">
               View All <ArrowRight size={14} />
             </Link>

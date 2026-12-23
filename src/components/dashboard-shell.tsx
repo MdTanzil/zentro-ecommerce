@@ -4,7 +4,7 @@ import { ReactNode, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  CreditCard, GitCompareArrows, Heart, History, LayoutDashboard, LogOut,
+  GitCompareArrows, Heart, History, LayoutDashboard, LogOut,
   MapPin, Package, Settings, ShieldCheck, ShoppingCart,
 } from "lucide-react";
 import { Breadcrumb } from "./footer";
@@ -18,7 +18,7 @@ const NAV = [
   { href: "/cart", label: "Shopping Cart", icon: ShoppingCart },
   { href: "/wishlist", label: "Wishlist", icon: Heart },
   { href: "/compare", label: "Compare", icon: GitCompareArrows },
-  { href: "/dashboard/addresses", label: "Cards & Address", icon: CreditCard },
+  { href: "/dashboard/addresses", label: "Addresses", icon: MapPin },
   { href: "/dashboard/browsing-history", label: "Browsing History", icon: History },
   { href: "/dashboard/settings", label: "Setting", icon: Settings },
 ];
