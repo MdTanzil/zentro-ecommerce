@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Headset, PackageCheck, RotateCcw, ShieldCheck, Truck, Users } from "lucide-react";
 import { Breadcrumb } from "@/components/footer";
-import { store } from "@/lib/store";
+import { ensureLoaded, store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,8 @@ const values = [
   { icon: Headset, title: "24/7 Support", body: "Real humans on phone, chat and email — whenever you need us." },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  await ensureLoaded();
   const c = store.settings;
   return (
     <>

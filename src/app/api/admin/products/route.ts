@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin, withStore } from "@/lib/api";
 import { store } from "@/lib/store";
 import { slugify } from "@/lib/utils";
 import type { Product } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   return NextResponse.json({ products: store.products });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const body = (await req.json()) as Partial<Product>;
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ product }, { status: 201 });
 }
 
-export async function DELETE(req: NextRequest) {
+async function DELETE_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const id = req.nextUrl.searchParams.get("id");
@@ -58,3 +58,7 @@ export async function DELETE(req: NextRequest) {
   store.products.splice(idx, 1);
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withStore(GET_handler);
+export const POST = withStore(POST_handler, true);
+export const DELETE = withStore(DELETE_handler, true);

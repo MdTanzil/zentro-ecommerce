@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "@/lib/api";
-import { persistOrder, store } from "@/lib/store";
+import { currentUser, withStore } from "@/lib/api";
+import { dbEnabled, persistOrder, store } from "@/lib/store";
 import type { Order } from "@/lib/types";
 import { isValidBdPhone } from "@/lib/bd-address";
 
 export const dynamic = "force-dynamic";
 
 /** Track an order by number + email. */
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   const number = (req.nextUrl.searchParams.get("number") || "").trim().toUpperCase();
   const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
   if (!number || !email) {
@@ -42,7 +42,7 @@ interface OrderBody {
   items: { productId: string; quantity: number; variant?: string }[];
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const body = (await req.json()) as OrderBody;
   const required = ["customerName", "email", "phone", "address", "city", "area"] as const;
   for (const field of required) {
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
   const number = `ZNT${++store.orderSeq}`;
   const now = new Date();
   const order: Order = {
-    seqId: store.nextOrderId++,
+    seqId: dbEnabled() ? 0 : store.nextOrderId++, // Postgres autoincrement assigns it on persist
     id: `ord-${number}`, number,
     userId: user?.id ?? null,
     email: body.email.trim().toLowerCase(),
@@ -137,3 +137,6 @@ export async function POST(req: NextRequest) {
   await persistOrder(order);
   return NextResponse.json({ order }, { status: 201 });
 }
+
+export const GET = withStore(GET_handler);
+export const POST = withStore(POST_handler, true);

@@ -101,18 +101,25 @@ npm run db:push    # create tables
 npm run db:seed    # load catalog, demo users and coupons
 ```
 
-When `DATABASE_URL` is set, new orders and registered users are also persisted
-to PostgreSQL. Without it, everything runs on the in-memory seed store, which
-resets when the server restarts — perfect for demos, not for real orders.
+When `DATABASE_URL` is set, **everything** is database-backed through Prisma:
+products, categories, brands, orders (sequential autoincrement IDs from
+Postgres), users, coupons, reviews, addresses, blog posts, site content and
+delivery charges. The build pipeline (`scripts/build.mjs`) automatically runs
+`prisma generate`, `prisma db push` and the idempotent seed before
+`next build` — the seed only inserts missing baseline rows and never
+overwrites admin edits, so redeploys are safe. On Neon, set `DATABASE_URL`
+to the **pooled** connection string; the build derives the direct endpoint
+for schema push/seed automatically (`DIRECT_URL` can override it).
 
-> Note: if `prisma generate` cannot download its engine (restricted network),
-> the build skips it and the app still runs on seed data.
+Without `DATABASE_URL`, everything runs on the in-memory seed store, which
+resets when the server restarts — perfect for demos, not for real orders.
 
 ## Environment variables
 
 | Variable       | Required | Purpose                                             |
 | -------------- | -------- | --------------------------------------------------- |
-| `DATABASE_URL` | No       | PostgreSQL connection string for persistence        |
+| `DATABASE_URL` | No       | PostgreSQL (Neon pooled) connection string; enables full DB mode |
+| `DIRECT_URL`   | No       | Direct DB endpoint for schema push/seed (auto-derived on Neon) |
 | `AUTH_SECRET`  | Yes (prod) | Secret used to sign session cookies               |
 
 ## Tech stack
@@ -127,6 +134,6 @@ resets when the server restarts — perfect for demos, not for real orders.
 ```
 src/app/          Pages (storefront, dashboard, admin) and API routes
 src/components/   Header, footer, product cards, dashboard/admin shells, UI
-src/lib/          Seed catalog, in-memory store, auth helpers, types
+src/lib/          Seed catalog, store + Prisma data layer, auth helpers, types
 prisma/           Database schema and seed script
 ```

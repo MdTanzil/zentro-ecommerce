@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { publicUser } from "@/lib/auth";
-import { currentUser, unauthorized } from "@/lib/api";
+import { currentUser, unauthorized, withStore } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const { name, phone } = (await req.json()) as { name?: string; phone?: string };
@@ -12,3 +12,5 @@ export async function PUT(req: NextRequest) {
   if (phone !== undefined) user.phone = phone.trim();
   return NextResponse.json({ user: publicUser(user) });
 }
+
+export const PUT = withStore(PUT_handler, true);

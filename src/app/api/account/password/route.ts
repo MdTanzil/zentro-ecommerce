@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword, verifyPassword } from "@/lib/auth";
-import { currentUser, unauthorized } from "@/lib/api";
+import { currentUser, unauthorized, withStore } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const { currentPassword, newPassword } = (await req.json()) as {
@@ -19,3 +19,5 @@ export async function PUT(req: NextRequest) {
   user.passwordHash = hashPassword(newPassword);
   return NextResponse.json({ ok: true, message: "Password changed successfully." });
 }
+
+export const PUT = withStore(PUT_handler, true);

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser, unauthorized } from "@/lib/api";
+import { currentUser, unauthorized, withStore } from "@/lib/api";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const number = req.nextUrl.searchParams.get("number");
@@ -16,3 +16,5 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({ orders: mine });
 }
+
+export const GET = withStore(GET_handler);

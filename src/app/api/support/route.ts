@@ -1,9 +1,10 @@
+import { withStore } from "@/lib/api";
 import { NextRequest, NextResponse } from "next/server";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const { email, subject, message } = (await req.json()) as {
     email: string; subject: string; message: string;
   };
@@ -19,3 +20,5 @@ export async function POST(req: NextRequest) {
   });
   return NextResponse.json({ ok: true, message: "Message sent. Our support team will reply within 24 hours." });
 }
+
+export const POST = withStore(POST_handler, true);

@@ -1,14 +1,17 @@
+import { withStore } from "@/lib/api";
 import { NextResponse } from "next/server";
-import { brands, store } from "@/lib/store";
+import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   return NextResponse.json({
     categories: store.categories.map((c) => ({
       ...c,
       productCount: store.products.filter((p) => p.category === c.slug).length,
     })),
-    brands,
+    brands: store.brands,
   });
 }
+
+export const GET = withStore(GET_handler);

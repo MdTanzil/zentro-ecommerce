@@ -1,9 +1,10 @@
+import { withStore } from "@/lib/api";
 import { NextRequest, NextResponse } from "next/server";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const { code, subtotal } = (await req.json()) as { code: string; subtotal: number };
   const coupon = store.coupons.find((c) => c.code === (code || "").trim().toUpperCase());
   if (!coupon || !coupon.active) {
@@ -20,3 +21,5 @@ export async function POST(req: NextRequest) {
     : coupon.value;
   return NextResponse.json({ coupon, discount });
 }
+
+export const POST = withStore(POST_handler);

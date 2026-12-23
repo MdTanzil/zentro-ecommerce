@@ -1,9 +1,10 @@
+import { withStore } from "@/lib/api";
 import { NextRequest, NextResponse } from "next/server";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const search = (q.get("search") || "").toLowerCase();
   const category = q.get("category") || "";
@@ -37,3 +38,5 @@ export async function GET(req: NextRequest) {
   items = items.slice((page - 1) * perPage, page * perPage);
   return NextResponse.json({ products: items, total, page, totalPages });
 }
+
+export const GET = withStore(GET_handler);

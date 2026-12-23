@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MessageCircle, Search, User } from "lucide-react";
-import { blogPosts } from "@/lib/data";
+import { blogPosts as seedBlogPosts } from "@/lib/data";
+import type { BlogPost } from "@/lib/types";
 import { useShop } from "@/components/store-context";
 import { Breadcrumb } from "@/components/footer";
 import { EmptyState, Pagination } from "@/components/ui";
@@ -13,6 +14,10 @@ const PER_PAGE = 6;
 
 function BlogInner() {
   const { categories } = useShop();
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(seedBlogPosts);
+  useEffect(() => {
+    fetch("/api/blog").then((r) => r.json()).then((d) => { if (d.posts?.length) setBlogPosts(d.posts); }).catch(() => {});
+  }, []);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
@@ -21,7 +26,7 @@ function BlogInner() {
     if (category && p.category !== category) return false;
     const q = search.toLowerCase();
     return !q || `${p.title} ${p.excerpt} ${p.tags.join(" ")}`.toLowerCase().includes(q);
-  }), [search, category]);
+  }), [search, category, blogPosts]);
 
   const blogCategories = [...new Set(blogPosts.map((p) => p.category))];
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));

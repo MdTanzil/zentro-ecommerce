@@ -23,7 +23,7 @@
   "name": "zentro-ecommerce",
   "private": true,
   "scripts": {
-    "build": "prisma generate || echo \"prisma generate skipped, using seed-data fallback\" && next build",
+    "build": "node scripts/build.mjs",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",

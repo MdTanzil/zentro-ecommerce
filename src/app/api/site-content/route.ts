@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin, withStore } from "@/lib/api";
 import { store } from "@/lib/store";
 import { defaultSiteContent, type SiteContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
 /** Public: current frontend texts (defaults merged with admin edits). */
-export async function GET() {
+async function GET_handler() {
   return NextResponse.json({ content: { ...defaultSiteContent, ...store.settings } });
 }
 
 /** Admin: save edited frontend texts. Only known string keys are accepted. */
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const body = (await req.json().catch(() => ({}))) as Partial<SiteContent>;
@@ -25,10 +25,14 @@ export async function PUT(req: NextRequest) {
 }
 
 /** Admin: reset all frontend texts to the defaults. */
-export async function DELETE() {
+async function DELETE_handler() {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   store.settings = { ...defaultSiteContent };
   revalidatePath("/", "layout");
   return NextResponse.json({ content: { ...defaultSiteContent } });
 }
+
+export const GET = withStore(GET_handler);
+export const PUT = withStore(PUT_handler, true);
+export const DELETE = withStore(DELETE_handler, true);

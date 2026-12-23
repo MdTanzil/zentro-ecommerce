@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword, publicUser } from "@/lib/auth";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin, withStore } from "@/lib/api";
 import { persistUser, store } from "@/lib/store";
 import type { Role, User } from "@/lib/types";
 
@@ -29,7 +29,7 @@ function customerRow(u: User) {
   };
 }
 
-export async function GET() {
+async function GET_handler() {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   return NextResponse.json({ customers: store.users.map(customerRow) });
@@ -87,7 +87,7 @@ function saveAddress(user: User, addressText?: string, parts?: AddressParts | nu
 
 const AVATAR_COLORS = ["#FA8232", "#2DA5F3", "#2DB224", "#7C3AED", "#DB2777", "#0F766E"];
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const body = await req.json();
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ customer: customerRow(user) }, { status: 201 });
 }
 
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const body = await req.json();
@@ -155,7 +155,7 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ customer: customerRow(user) });
 }
 
-export async function DELETE(req: NextRequest) {
+async function DELETE_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const id = req.nextUrl.searchParams.get("id");
@@ -179,3 +179,8 @@ export async function DELETE(req: NextRequest) {
   store.addresses = store.addresses.filter((a) => a.userId !== user.id);
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withStore(GET_handler);
+export const POST = withStore(POST_handler, true);
+export const PUT = withStore(PUT_handler, true);
+export const DELETE = withStore(DELETE_handler, true);

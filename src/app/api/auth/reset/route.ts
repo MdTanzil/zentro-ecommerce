@@ -1,10 +1,11 @@
+import { withStore } from "@/lib/api";
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/lib/auth";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const { email, code, password } = (await req.json()) as {
     email: string; code: string; password: string;
   };
@@ -19,3 +20,5 @@ export async function POST(req: NextRequest) {
   user.passwordHash = hashPassword(password);
   return NextResponse.json({ ok: true, message: "Password reset successful. Please sign in." });
 }
+
+export const POST = withStore(POST_handler, true);

@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser, unauthorized } from "@/lib/api";
+import { currentUser, unauthorized, withStore } from "@/lib/api";
 import { store } from "@/lib/store";
 import type { Address } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   const user = await currentUser();
   if (!user) return unauthorized();
   return NextResponse.json({ addresses: store.addresses.filter((a) => a.userId === user.id) });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const body = (await req.json()) as Partial<Address>;
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ address }, { status: 201 });
 }
 
-export async function DELETE(req: NextRequest) {
+async function DELETE_handler(req: NextRequest) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const id = req.nextUrl.searchParams.get("id");
@@ -47,3 +47,7 @@ export async function DELETE(req: NextRequest) {
   store.addresses.splice(idx, 1);
   return NextResponse.json({ ok: true });
 }
+
+export const GET = withStore(GET_handler);
+export const POST = withStore(POST_handler, true);
+export const DELETE = withStore(DELETE_handler, true);

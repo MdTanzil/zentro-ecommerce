@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin, withStore } from "@/lib/api";
 import { persistOrder, store } from "@/lib/store";
 import type { OrderStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   return NextResponse.json({ orders: store.orders });
@@ -24,7 +24,7 @@ const STATUSES = ["PENDING", "CONFIRMED", "PACKAGING", "ON_THE_ROAD", "DELIVERED
 const PAYMENT_METHODS = ["COD", "BKASH", "NAGAD", "CARD"];
 const PAYMENT_STATUSES = ["UNPAID", "PAID", "PENDING_VERIFICATION"];
 
-export async function PUT(req: NextRequest) {
+async function PUT_handler(req: NextRequest) {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const body = await req.json();
@@ -150,3 +150,6 @@ export async function PUT(req: NextRequest) {
   await persistOrder(order);
   return NextResponse.json({ order });
 }
+
+export const GET = withStore(GET_handler);
+export const PUT = withStore(PUT_handler, true);

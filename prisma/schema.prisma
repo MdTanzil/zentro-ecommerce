@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -28,6 +29,7 @@ model User {
   passwordHash String
   role         Role      @default(CUSTOMER)
   phone        String?
+  avatarColor  String    @default("#2DA5F3")
   createdAt    DateTime  @default(now())
   orders       Order[]
   reviews      Review[]
@@ -39,7 +41,8 @@ model Category {
   id       String    @id @default(cuid())
   name     String
   slug     String    @unique
-  image    String?
+  image    String    @default("")
+  icon     String    @default("LayoutGrid")
   products Product[]
 }
 
@@ -71,6 +74,7 @@ model Product {
   features         String[]
   specifications   Json?
   featured         Boolean  @default(false)
+  dealEndsAt       DateTime?
   categoryId       String
   category         Category @relation(fields: [categoryId], references: [id])
   brandId          String
@@ -177,4 +181,31 @@ model SiteSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+model BlogPost {
+  id       String   @id
+  title    String
+  slug     String   @unique
+  excerpt  String
+  body     String[]
+  image    String
+  author   String
+  date     String
+  comments Int      @default(0)
+  category String
+  tags     String[]
+}
+
+model NewsletterSubscriber {
+  email     String   @id
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String   @id
+  email     String
+  subject   String
+  message   String
+  createdAt DateTime @default(now())
 }

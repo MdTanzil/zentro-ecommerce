@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin, withStore } from "@/lib/api";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function GET_handler() {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   const revenue = store.orders
@@ -23,3 +23,5 @@ export async function GET() {
     topProducts: [...store.products].sort((a, b) => b.sold - a.sold).slice(0, 5),
   });
 }
+
+export const GET = withStore(GET_handler);

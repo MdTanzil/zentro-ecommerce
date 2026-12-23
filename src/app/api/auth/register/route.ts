@@ -1,3 +1,4 @@
+import { withStore } from "@/lib/api";
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword, publicUser, sessionCookieOptions, SESSION_COOKIE, signToken } from "@/lib/auth";
 import { persistUser, store } from "@/lib/store";
@@ -5,7 +6,7 @@ import type { User } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const { name, email, password } = (await req.json()) as {
     name: string; email: string; password: string;
   };
@@ -31,3 +32,5 @@ export async function POST(req: NextRequest) {
   res.cookies.set(SESSION_COOKIE, signToken(user), sessionCookieOptions());
   return res;
 }
+
+export const POST = withStore(POST_handler, true);

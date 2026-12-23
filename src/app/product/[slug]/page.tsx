@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getProductBySlug, relatedProducts, store } from "@/lib/store";
+import { ensureLoaded, getProductBySlug, relatedProducts, store } from "@/lib/store";
 import { Breadcrumb } from "@/components/footer";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetail } from "@/components/product-detail";
@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  await ensureLoaded();
   const product = getProductBySlug(slug);
   if (!product) return { title: "Product not found" };
   return {
@@ -20,6 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await ensureLoaded();
   const product = getProductBySlug(slug);
   if (!product) notFound();
   const category = store.categories.find((c) => c.slug === product.category);

@@ -3,7 +3,7 @@ import Link from "next/link";
 import {
   ArrowRight, Headset, PackageCheck, RotateCcw, ShieldCheck, Truck,
 } from "lucide-react";
-import { blogPosts, store } from "@/lib/store";
+import { ensureLoaded, store } from "@/lib/store";
 import { formatBDT } from "@/lib/utils";
 import { CompactProduct, ProductCard } from "@/components/product-card";
 import { DealCountdown, HeroPriceBadge, LargeDealCard, TabbedProducts } from "@/components/home-sections";
@@ -17,7 +17,8 @@ const features = [
   { icon: Headset, title: "Support 24/7", body: "Live contact/message" },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  await ensureLoaded();
   const c = store.settings;
   const products = store.products;
   const bySlug = (slug: string) => products.find((p) => p.slug === slug)!;
@@ -235,7 +236,7 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {blogPosts.slice(0, 3).map((post) => (
+            {store.blogPosts.slice(0, 3).map((post) => (
               <article key={post.id} className="overflow-hidden rounded-md border border-ink-100 bg-white transition hover:shadow-card">
                 <Link href={`/blog/${post.slug}`} className="relative block aspect-[16/9]">
                   <Image src={post.image} alt={post.title} fill sizes="420px" className="object-cover" />

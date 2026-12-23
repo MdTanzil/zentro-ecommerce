@@ -1,17 +1,22 @@
 "use client";
 
-import { FormEvent, use, useState } from "react";
+import { FormEvent, use, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CalendarDays, Facebook, Instagram, MessageCircle, Twitter, User } from "lucide-react";
-import { blogPosts } from "@/lib/data";
+import { blogPosts as seedBlogPosts } from "@/lib/data";
+import type { BlogPost } from "@/lib/types";
 import { Breadcrumb } from "@/components/footer";
 import { useShop } from "@/components/store-context";
 
 export default function BlogDetailsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const { user, toast } = useShop();
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(seedBlogPosts);
+  useEffect(() => {
+    fetch("/api/blog").then((r) => r.json()).then((d) => { if (d.posts?.length) setBlogPosts(d.posts); }).catch(() => {});
+  }, []);
   const post = blogPosts.find((p) => p.slug === slug);
   const [comments, setComments] = useState([
     { author: "Ariful Islam", date: "2 days ago", text: "Very helpful guide. Bought from Zentro last month, delivery was super fast." },

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "@/lib/api";
+import { currentUser, withStore } from "@/lib/api";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function GET_handler(req: NextRequest) {
   const productId = req.nextUrl.searchParams.get("productId") || "";
   const reviews = store.reviews
     .filter((r) => r.productId === productId)
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ reviews });
 }
 
-export async function POST(req: NextRequest) {
+async function POST_handler(req: NextRequest) {
   const user = await currentUser();
   const { productId, rating, comment } = (await req.json()) as {
     productId: string; rating: number; comment: string;
@@ -35,3 +35,6 @@ export async function POST(req: NextRequest) {
   product.rating = Math.round(((product.rating * (product.reviewCount - 1) + rating) / product.reviewCount) * 10) / 10;
   return NextResponse.json({ review }, { status: 201 });
 }
+
+export const GET = withStore(GET_handler);
+export const POST = withStore(POST_handler, true);
