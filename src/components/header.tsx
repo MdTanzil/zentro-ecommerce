@@ -104,23 +104,14 @@ function IconBadge({ count }: { count: number }) {
 }
 
 export function Header() {
-  const { cart, cartCount, cartSubtotal, wishlist, compare, user, setUser, toast } = useShop();
+  const { cart, cartCount, cartSubtotal, wishlist, compare, user, logout } = useShop();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
 
   useEffect(() => { setMobileOpen(false); setCategoryOpen(false); }, [pathname]);
-
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    setUserOpen(false);
-    toast("Signed out. See you soon!");
-    router.push("/");
-  };
 
   const navLinks = [
     { href: "/track-order", label: "Track Order", icon: MapPin },
@@ -226,7 +217,7 @@ export function Header() {
                           {user.role === "ADMIN" && (
                             <Link href="/admin" onClick={() => setUserOpen(false)} className="flex items-center gap-2 rounded px-2 py-1.5 font-medium text-primary-600 hover:bg-primary-50"><ShieldCheck size={15} /> Admin Panel</Link>
                           )}
-                          <button onClick={logout} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-danger-500 hover:bg-danger-50"><LogOut size={15} /> Log Out</button>
+                          <button type="button" onClick={() => { setUserOpen(false); logout(); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-danger-500 hover:bg-danger-50"><LogOut size={15} /> Log Out</button>
                         </div>
                       </>
                     ) : (

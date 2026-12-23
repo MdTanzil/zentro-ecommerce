@@ -72,3 +72,14 @@ export function sessionCookieOptions() {
     maxAge: 60 * 60 * 24 * 7,
   };
 }
+
+export function clearSessionCookieOptions() {
+  // Must mirror the attributes the cookie was set with at login (Secure in
+  // production, SameSite, Path). Browsers refuse to overwrite/delete a
+  // Secure cookie with a non-Secure Set-Cookie, which left users signed in.
+  return {
+    ...sessionCookieOptions(),
+    maxAge: 0,
+    expires: new Date(0),
+  };
+}

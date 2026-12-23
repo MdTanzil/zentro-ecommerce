@@ -9,6 +9,8 @@ Next.js for both the storefront and the backend. The design follows the
 topbar, blue header, near-black footer), Public Sans typography, and page layouts.
 Prices are in BDT (৳).
 
+**Live demo:** https://zentro-ecommerce-lake.vercel.app
+
 ## Features
 
 ### Storefront

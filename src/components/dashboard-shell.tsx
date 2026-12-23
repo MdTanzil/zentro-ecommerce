@@ -24,7 +24,7 @@ const NAV = [
 ];
 
 export function DashboardShell({ title, children }: { title: string; children: ReactNode }) {
-  const { user, authLoading, setUser, toast } = useShop();
+  const { user, authLoading, logout } = useShop();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -42,13 +42,6 @@ export function DashboardShell({ title, children }: { title: string; children: R
       </>
     );
   }
-
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    toast("Signed out. See you soon!");
-    router.push("/");
-  };
 
   return (
     <>
@@ -84,7 +77,7 @@ export function DashboardShell({ title, children }: { title: string; children: R
                 <ShieldCheck size={17} /> Admin Panel
               </Link>
             )}
-            <button onClick={logout}
+            <button type="button" onClick={logout}
               className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-sm px-3.5 py-2.5 text-left text-sm font-medium text-danger-500 transition hover:bg-danger-50">
               <LogOut size={17} /> Log-out
             </button>

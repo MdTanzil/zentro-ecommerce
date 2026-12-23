@@ -27,6 +27,7 @@ interface ShopState {
   markViewed: (slug: string) => void;
   setQuickView: (p: Product | null) => void;
   setUser: (u: PublicUser | null) => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   toast: (message: string) => void;
   cartCount: number;
@@ -74,6 +75,26 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, message }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+    } catch {
+      // Even if the request fails, drop local state and leave protected pages;
+      // the hard navigation below re-checks the session from the server.
+    }
+    setUser(null);
+    // Hard navigation, not router.push: clearing the user first makes the
+    // dashboard/admin shells fire their own redirect to
+    // /sign-in?next=<current page>, which raced the soft navigation and
+    // could leave the user sitting on the dashboard. A full page load
+    // guarantees signed-out UI everywhere with no stale client state.
+    window.location.assign("/sign-in");
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -146,10 +167,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     toggleWishlist, toggleCompare,
     isWishlisted: (id) => wishlist.includes(id),
     isCompared: (id) => compare.includes(id),
-    markViewed, setQuickView, setUser, refreshUser, toast,
+    markViewed, setQuickView, setUser, logout, refreshUser, toast,
     cartCount: cart.reduce((s, i) => s + i.quantity, 0),
     cartSubtotal: cart.reduce((s, i) => s + i.price * i.quantity, 0),
-  }), [cart, wishlist, compare, recent, user, authLoading, quickView, addToCart, updateCartQty, removeFromCart, toggleWishlist, toggleCompare, markViewed, refreshUser, toast]);
+  }), [cart, wishlist, compare, recent, user, authLoading, quickView, addToCart, updateCartQty, removeFromCart, toggleWishlist, toggleCompare, markViewed, logout, refreshUser, toast]);
 
   return (
     <ShopContext.Provider value={value}>

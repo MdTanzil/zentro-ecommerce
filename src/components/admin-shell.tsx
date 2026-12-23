@@ -20,7 +20,7 @@ const NAV = [
 ];
 
 export function AdminShell({ title, children }: { title: string; children: ReactNode }) {
-  const { user, authLoading, setUser, toast } = useShop();
+  const { user, authLoading, logout } = useShop();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -54,13 +54,6 @@ export function AdminShell({ title, children }: { title: string; children: React
     );
   }
 
-  const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    toast("Signed out. See you soon!");
-    router.push("/");
-  };
-
   return (
     <>
       <Breadcrumb items={[{ label: "Admin", href: "/admin" }, { label: title }]} />
@@ -86,7 +79,7 @@ export function AdminShell({ title, children }: { title: string; children: React
                 </Link>
               );
             })}
-            <button onClick={logout}
+            <button type="button" onClick={logout}
               className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-sm px-3.5 py-2.5 text-left text-sm font-medium text-red-300 transition hover:bg-white/10">
               <LogOut size={17} /> Log-out
             </button>
