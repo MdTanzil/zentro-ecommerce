@@ -9,7 +9,9 @@ Next.js for both the storefront and the backend. The design follows the
 topbar, blue header, near-black footer), Public Sans typography, and page layouts.
 Prices are in BDT (৳).
 
-**Live demo:** https://zentro-ecommerce-lake.vercel.app
+**Live demo:** https://zentro-ecommerce-lake.vercel.app — production runs on
+Neon PostgreSQL (Singapore region) via `DATABASE_URL`, so orders, customers,
+products and site content persist across restarts and redeploys.
 
 ## Features
 
@@ -34,7 +36,7 @@ Prices are in BDT (৳).
 ### Customer account
 - Sign up / sign in, forget & reset password, email verification
 - Dashboard with order stats, order history and order details
-- Rate delivered products, manage cards & addresses, browsing history,
+- Rate delivered products, manage addresses, browsing history,
   profile settings and change password
 
 ### Admin panel (`/admin`)
