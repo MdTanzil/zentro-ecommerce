@@ -5,6 +5,12 @@ import { ShopProvider } from "@/components/store-context";
 import { Header } from "@/components/header";
 import { Footer, Newsletter } from "@/components/footer";
 import { QuickView } from "@/components/quick-view";
+import { loadSiteContent } from "@/lib/store";
+
+// The header/footer/newsletter texts come from Site Content in the admin
+// panel, so the layout renders per request with the latest saved texts
+// instead of serving prerendered HTML with the defaults.
+export const dynamic = "force-dynamic";
 
 const publicSans = Public_Sans({
   subsets: ["latin"],
@@ -28,11 +34,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const initialContent = await loadSiteContent();
   return (
     <html lang="en" className={publicSans.variable}>
       <body className="font-sans">
-        <ShopProvider>
+        <ShopProvider initialContent={initialContent}>
           <Header />
           <main className="min-h-[60vh]">{children}</main>
           <Newsletter />

@@ -51,14 +51,21 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
-export function ShopProvider({ children }: { children: ReactNode }) {
+export function ShopProvider({
+  children,
+  initialContent,
+}: {
+  children: ReactNode;
+  /** Frontend texts server-rendered by the root layout (latest admin save). */
+  initialContent?: SiteContent;
+}) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [compare, setCompare] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [categories, setCategories] = useState<Category[]>(seedCategories);
-  const [content, setContent] = useState<SiteContent>(defaultSiteContent);
+  const [content, setContent] = useState<SiteContent>(initialContent ?? defaultSiteContent);
   const [authLoading, setAuthLoading] = useState(true);
   const [quickView, setQuickView] = useState<Product | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);

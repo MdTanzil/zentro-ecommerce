@@ -247,6 +247,26 @@ export async function ensureLoaded(): Promise<void> {
   await g.__zentroLoading;
 }
 
+/**
+ * Current frontend texts, read fresh on every call. With a database this is
+ * a single small query (site settings only, not the whole store) so the root
+ * layout can server-render the header/footer with the admin's latest texts —
+ * a save in Site Content shows on the storefront immediately, with no
+ * client-side fetch lag or flash of default text.
+ */
+export async function loadSiteContent(): Promise<SiteContent> {
+  const db = await prisma();
+  if (!db) return { ...defaultSiteContent, ...store.settings };
+  try {
+    const rows = await db.siteSetting.findMany();
+    const saved: Record<string, string> = {};
+    for (const row of rows) saved[row.key] = row.value;
+    return { ...defaultSiteContent, ...saved } as SiteContent;
+  } catch {
+    return { ...defaultSiteContent, ...store.settings };
+  }
+}
+
 async function loadFromDb(db: Db): Promise<void> {
   const [categories, brands, products, users, orders, reviews, coupons, addresses, posts, newsletter, tickets, settings] =
     await Promise.all([

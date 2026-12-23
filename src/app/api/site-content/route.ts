@@ -6,6 +6,12 @@ import { defaultSiteContent, type SiteContent } from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
+/** Purge every page that renders Site Content texts. */
+function revalidateContentPages() {
+  revalidatePath("/", "layout");
+  for (const path of ["/", "/about", "/support", "/shop"]) revalidatePath(path);
+}
+
 /** Public: current frontend texts (defaults merged with admin edits). */
 async function GET_handler() {
   return NextResponse.json({ content: { ...defaultSiteContent, ...store.settings } });
@@ -20,7 +26,7 @@ async function PUT_handler(req: NextRequest) {
     const value = body[key];
     if (typeof value === "string") store.settings[key] = value.slice(0, 2000);
   }
-  revalidatePath("/", "layout");
+  revalidateContentPages();
   return NextResponse.json({ content: { ...defaultSiteContent, ...store.settings } });
 }
 
@@ -29,7 +35,7 @@ async function DELETE_handler() {
   const admin = await requireAdmin();
   if (admin instanceof NextResponse) return admin;
   store.settings = { ...defaultSiteContent };
-  revalidatePath("/", "layout");
+  revalidateContentPages();
   return NextResponse.json({ content: { ...defaultSiteContent } });
 }
 
