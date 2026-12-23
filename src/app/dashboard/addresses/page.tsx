@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { AddressFields } from "@/components/address-fields";
 import { Modal } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { emptyBdAddress, isValidBdPhone, zoneLabel, type BdAddress } from "@/lib/bd-address";
 import type { Address } from "@/lib/types";
@@ -24,6 +25,7 @@ const EMPTY: AddressForm = {
 
 export default function AddressesPage() {
   const { toast } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [editing, setEditing] = useState<AddressForm | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,6 +58,17 @@ export default function AddressesPage() {
       toast("Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).");
       return;
     }
+    const d0 = editing.delivery;
+    const ok = await confirm({
+      title: editing.id ? "Save address changes?" : "Save this address?",
+      lines: [
+        `${editing.label}: ${editing.name} (${editing.phone})`,
+        `${zoneLabel(d0.zone)} — ${d0.address}${d0.zone === "OUTSIDE_DHAKA" && d0.district ? `, ${d0.district}` : d0.area ? `, ${d0.area}` : ""}`,
+        ...(editing.isDefault ? ["This will be your default address."] : []),
+      ],
+      confirmLabel: "Save Address",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const d = editing.delivery;
@@ -86,6 +99,15 @@ export default function AddressesPage() {
   };
 
   const remove = async (id: string) => {
+    const addr = addresses.find((a) => a.id === id);
+    const ok = await confirm({
+      title: "Delete this address?",
+      message: "This cannot be undone.",
+      lines: addr ? [`${addr.label}: ${addr.name}`, `${zoneLabel(addr.zone)} — ${addr.address}`] : [],
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/account/addresses?id=${id}`, { method: "DELETE" });
     if (res.ok) { toast("Address deleted."); load(); }
   };
@@ -164,6 +186,7 @@ export default function AddressesPage() {
           </form>
         )}
       </Modal>
+      {confirmDialog}
     </DashboardShell>
   );
 }

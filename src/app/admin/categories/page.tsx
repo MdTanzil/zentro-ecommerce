@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
 import { Modal } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { formatBDT, slugify } from "@/lib/utils";
 import type { Category } from "@/lib/types";
@@ -20,6 +21,7 @@ const ICONS = [
 
 export default function AdminCategoriesPage() {
   const { toast, refreshCategories } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [editing, setEditing] = useState<Partial<Category> | null>(null);
   const [deleting, setDeleting] = useState<CategoryRow | null>(null);
@@ -33,6 +35,12 @@ export default function AdminCategoriesPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const ok = await confirm({
+      title: editing.id ? "Save category changes?" : "Add this category?",
+      lines: [`Category: ${editing.name || "(no name)"}`, `Slug: ${editing.slug || slugify(editing.name || "")}`],
+      confirmLabel: editing.id ? "Save Changes" : "Add Category",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/categories", {
@@ -188,6 +196,7 @@ export default function AdminCategoriesPage() {
           </div>
         )}
       </Modal>
+      {confirmDialog}
     </AdminShell>
   );
 }

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
 import { Modal, Pagination, Price, SortHeader, type SortDir } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { brands } from "@/lib/data";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ const PER_PAGE = 10;
 
 export default function AdminProductsPage() {
   const { toast, categories } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -47,6 +49,17 @@ export default function AdminProductsPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const ok = await confirm({
+      title: editing.id ? "Save product changes?" : "Add this product?",
+      message: "Please check the details before saving.",
+      lines: [
+        `Product: ${editing.name || "(no name)"}`,
+        `Price: ৳${(editing.price ?? 0).toLocaleString()} · Stock: ${editing.stock ?? 0}`,
+        `Brand: ${editing.brand ?? "-"} · Category: ${editing.category ?? "-"}`,
+      ],
+      confirmLabel: editing.id ? "Save Changes" : "Add Product",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/products", {
@@ -221,6 +234,7 @@ export default function AdminProductsPage() {
           </div>
         )}
       </Modal>
+      {confirmDialog}
     </AdminShell>
   );
 }

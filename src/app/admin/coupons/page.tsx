@@ -4,12 +4,14 @@ import { FormEvent, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
 import { Modal } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { cn, formatBDT } from "@/lib/utils";
 import type { Coupon } from "@/lib/types";
 
 export default function AdminCouponsPage() {
   const { toast } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [editing, setEditing] = useState<Partial<Coupon> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,6 +24,16 @@ export default function AdminCouponsPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const ok = await confirm({
+      title: editing.id ? "Save coupon changes?" : "Create this coupon?",
+      lines: [
+        `Code: ${editing.code || "(no code)"}`,
+        `Discount: ${editing.type === "PERCENT" ? `${editing.value ?? 0}%` : formatBDT(editing.value ?? 0)}`,
+        `Minimum order: ${formatBDT(editing.minSubtotal ?? 0)} · ${editing.active ? "Active" : "Inactive"}`,
+      ],
+      confirmLabel: editing.id ? "Save Changes" : "Create Coupon",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/coupons", {
@@ -39,6 +51,14 @@ export default function AdminCouponsPage() {
   };
 
   const remove = async (c: Coupon) => {
+    const ok = await confirm({
+      title: "Delete this coupon?",
+      message: "Customers will no longer be able to use this code. This cannot be undone.",
+      lines: [`Coupon: ${c.code}`],
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/admin/coupons?id=${c.id}`, { method: "DELETE" });
     if (res.ok) { toast("Coupon deleted."); load(); }
   };
@@ -128,6 +148,7 @@ export default function AdminCouponsPage() {
           </form>
         )}
       </Modal>
+      {confirmDialog}
     </AdminShell>
   );
 }

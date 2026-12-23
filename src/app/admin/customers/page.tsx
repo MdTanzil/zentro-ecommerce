@@ -7,6 +7,7 @@ import { AdminShell } from "@/components/admin-shell";
 import { AddressFields } from "@/components/address-fields";
 import { emptyBdAddress, type BdAddress } from "@/lib/bd-address";
 import { Modal, Pagination, SortHeader, StatusPill, type SortDir } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { formatBDT, formatDate } from "@/lib/utils";
 import type { Order, PublicUser, Role } from "@/lib/types";
@@ -22,6 +23,7 @@ const EMPTY: CustomerForm = { name: "", email: "", phone: "", addressParts: empt
 
 export default function AdminCustomersPage() {
   const { toast, user: currentAdmin } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -69,6 +71,16 @@ export default function AdminCustomersPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const ok = await confirm({
+      title: editing.id ? "Save customer changes?" : "Add this customer?",
+      lines: [
+        `Customer: ${editing.name || "(no name)"} (${editing.email || "no email"})`,
+        `Role: ${editing.role}`,
+        ...(editing.password ? [editing.id ? "Password will be reset to the new password." : "Account will be created with the given password."] : []),
+      ],
+      confirmLabel: editing.id ? "Save Changes" : "Add Customer",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/customers", {
@@ -325,6 +337,7 @@ export default function AdminCustomersPage() {
           </div>
         )}
       </Modal>
+      {confirmDialog}
     </AdminShell>
   );
 }

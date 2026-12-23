@@ -7,6 +7,7 @@ import { OrderDetailsView } from "@/components/order-view";
 import { AddressFields } from "@/components/address-fields";
 import { zoneLabel } from "@/lib/bd-address";
 import { Modal, Pagination, SortHeader, StatusPill, type SortDir } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { formatBDT, formatDate } from "@/lib/utils";
 import type { Order, OrderStatus } from "@/lib/types";
@@ -17,6 +18,7 @@ const PER_PAGE = 10;
 
 export default function AdminOrdersPage() {
   const { toast } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -62,6 +64,18 @@ export default function AdminOrdersPage() {
   const paged = sorted.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const update = async (number: string, patch: { status?: OrderStatus; paymentStatus?: string }) => {
+    const order = orders.find((o) => o.number === number);
+    const ok = await confirm({
+      title: "Update this order?",
+      lines: [
+        `Order: #${order?.seqId ?? ""} (${number}) — ${order?.customerName ?? ""}`,
+        ...(patch.status ? [`Status: ${order?.status ?? ""} → ${patch.status}`] : []),
+        ...(patch.paymentStatus ? [`Payment: ${order?.paymentStatus ?? ""} → ${patch.paymentStatus}`] : []),
+      ],
+      confirmLabel: "Update Order",
+      destructive: patch.status === "CANCELLED",
+    });
+    if (!ok) return;
     const res = await fetch("/api/admin/orders", {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ number, ...patch }),
@@ -76,6 +90,18 @@ export default function AdminOrdersPage() {
   const saveEdit = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const ok = await confirm({
+      title: `Save changes to order #${editing.seqId}?`,
+      message: "Please check the details before saving.",
+      lines: [
+        `Customer: ${editing.customerName} (${editing.phone})`,
+        `Status: ${editing.status} · Payment: ${editing.paymentMethod} / ${editing.paymentStatus}`,
+        `Items: ${editing.items.reduce((n, i) => n + i.quantity, 0)} · Total: ${formatBDT(editTotal)}`,
+      ],
+      confirmLabel: "Save Changes",
+      destructive: editing.status === "CANCELLED",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch("/api/admin/orders", {
@@ -179,7 +205,7 @@ export default function AdminOrdersPage() {
                 <td>
                   <select
                     value={o.status}
-                    onChange={(e) => update(o.number, { status: e.target.value as OrderStatus })}
+                    onChange={async (e) => { const el = e.currentTarget; await update(o.number, { status: el.value as OrderStatus }); el.value = o.status; }}
                     className="rounded-sm border border-ink-100 px-2 py-1.5 text-sm outline-none focus:border-secondary-500"
                     aria-label={`Update status for order ${o.seqId}`}
                   >
@@ -346,6 +372,7 @@ export default function AdminOrdersPage() {
           </div>
         )}
       </Modal>
+      {confirmDialog}
     </AdminShell>
   );
 }

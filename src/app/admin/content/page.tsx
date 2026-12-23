@@ -4,24 +4,38 @@ import { FormEvent, useEffect, useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import { AdminShell } from "@/components/admin-shell";
 import { Modal } from "@/components/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 import { contentGroups, defaultSiteContent, type SiteContent } from "@/lib/site-content";
 
 export default function AdminContentPage() {
   const { toast, refreshContent } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [form, setForm] = useState<SiteContent>(defaultSiteContent);
+  const [original, setOriginal] = useState<SiteContent>(defaultSiteContent);
   const [busy, setBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     fetch("/api/site-content", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => { if (d.content) setForm({ ...defaultSiteContent, ...d.content }); })
+      .then((d) => { if (d.content) { const merged = { ...defaultSiteContent, ...d.content }; setForm(merged); setOriginal(merged); } })
       .catch(() => {});
   }, []);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const changed = (Object.keys(form) as (keyof SiteContent)[])
+      .filter((k) => String(form[k]) !== String(original[k]));
+    const ok = await confirm({
+      title: "Save site content changes?",
+      message: "The new texts will appear on the live storefront immediately.",
+      lines: changed.length
+        ? changed.slice(0, 8).map((k) => `${k}: "${String(form[k]).slice(0, 60)}"`)
+        : ["No fields were changed."],
+      confirmLabel: "Save Changes",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch("/api/site-content", {
@@ -31,7 +45,9 @@ export default function AdminContentPage() {
       });
       const data = await res.json();
       if (!res.ok) { toast(data.error || "Could not save site content."); return; }
-      setForm({ ...defaultSiteContent, ...data.content });
+      const merged = { ...defaultSiteContent, ...data.content };
+      setForm(merged);
+      setOriginal(merged);
       await refreshContent();
       toast("Site content saved. The storefront now shows the new texts.");
     } finally {
@@ -45,7 +61,9 @@ export default function AdminContentPage() {
       const res = await fetch("/api/site-content", { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) { toast(data.error || "Could not reset site content."); return; }
-      setForm({ ...defaultSiteContent, ...data.content });
+      const merged = { ...defaultSiteContent, ...data.content };
+      setForm(merged);
+      setOriginal(merged);
       await refreshContent();
       toast("Site content reset to defaults.");
       setConfirmReset(false);
@@ -116,6 +134,7 @@ export default function AdminContentPage() {
           </button>
         </div>
       </Modal>
+      {confirmDialog}
     </AdminShell>
   );
 }

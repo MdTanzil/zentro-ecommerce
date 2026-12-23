@@ -3,10 +3,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { PasswordInput } from "@/components/auth-card";
+import { useConfirm } from "@/components/confirm-dialog";
 import { useShop } from "@/components/store-context";
 
 export default function SettingsPage() {
   const { user, setUser, toast } = useShop();
+  const [confirm, confirmDialog] = useConfirm();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -21,6 +23,12 @@ export default function SettingsPage() {
 
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault();
+    const ok = await confirm({
+      title: "Save your information?",
+      lines: [`Name: ${name}`, `Phone: ${phone || "(not set)"}`],
+      confirmLabel: "Save Changes",
+    });
+    if (!ok) return;
     setSavingProfile(true);
     try {
       const res = await fetch("/api/account/profile", {
@@ -39,6 +47,12 @@ export default function SettingsPage() {
   const savePassword = async (e: FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) { toast("New passwords do not match."); return; }
+    const ok = await confirm({
+      title: "Change your password?",
+      message: "You will need the new password the next time you sign in.",
+      confirmLabel: "Change Password",
+    });
+    if (!ok) return;
     setSavingPassword(true);
     try {
       const res = await fetch("/api/account/password", {
@@ -103,6 +117,7 @@ export default function SettingsPage() {
           {savingPassword ? "Changing..." : "Change Password"}
         </button>
       </form>
+      {confirmDialog}
     </DashboardShell>
   );
 }
