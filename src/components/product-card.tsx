@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Eye, Heart, ShoppingCart } from "lucide-react";
+import { Eye, GitCompareArrows, Heart, ShoppingCart } from "lucide-react";
 import { Price, ProductBadgeTag, Stars } from "./ui";
 import { useShop } from "./store-context";
 import { cn, discountPercent } from "@/lib/utils";
 import type { Product } from "@/lib/types";
 
 export function ProductCard({ product }: { product: Product }) {
-  const { addToCart, toggleWishlist, isWishlisted, setQuickView } = useShop();
+  const { addToCart, toggleWishlist, isWishlisted, toggleCompare, isCompared, setQuickView } = useShop();
   const discount = discountPercent(product.price, product.oldPrice);
   const soldOut = product.stock <= 0;
   return (
@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: Product }) {
           className={cn("object-cover transition duration-300 group-hover:scale-105", soldOut && "opacity-60 grayscale")}
         />
       </Link>
-      <div className="absolute right-3 top-1/3 z-10 flex flex-col gap-2 opacity-0 transition group-hover:opacity-100">
+      <div className="absolute right-3 top-1/3 z-10 flex flex-col gap-2 opacity-100 transition focus-within:opacity-100 lg:opacity-0 lg:group-hover:opacity-100">
         <button
           aria-label="Add to wishlist" onClick={() => toggleWishlist(product)}
           className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-card transition hover:text-primary-500",
@@ -43,6 +43,15 @@ export function ProductCard({ product }: { product: Product }) {
           className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-card transition hover:text-primary-500"
         >
           <Eye size={16} />
+        </button>
+        <button
+          aria-label={isCompared(product.id) ? "Remove from compare" : "Add to compare"}
+          title={isCompared(product.id) ? "Remove from compare" : "Add to compare"}
+          onClick={() => toggleCompare(product)}
+          className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-card transition hover:text-primary-500",
+            isCompared(product.id) && "text-primary-500 ring-1 ring-primary-500")}
+        >
+          <GitCompareArrows size={16} />
         </button>
       </div>
       <div className="mt-3 flex items-center gap-1.5">

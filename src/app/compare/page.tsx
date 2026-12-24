@@ -63,9 +63,9 @@ export default function ComparePage() {
                   {products.map((p) => (
                     <th key={p.id} className="normal-case tracking-normal">
                       <div className="relative">
-                        <button aria-label="Remove from compare" onClick={() => toggleCompare(p)}
-                          className="absolute right-0 top-0 flex h-7 w-7 items-center justify-center rounded-full border border-ink-100 bg-white text-ink-500 hover:border-danger-500 hover:text-danger-500">
-                          <X size={13} />
+                        <button aria-label="Remove from compare" title="Remove from compare" onClick={() => toggleCompare(p)}
+                          className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-ink-100 bg-white text-ink-600 shadow-card transition hover:border-danger-500 hover:text-danger-500">
+                          <X size={15} />
                         </button>
                         <Link href={`/product/${p.slug}`} className="relative block aspect-[4/3] overflow-hidden rounded-sm bg-ink-50">
                           <Image src={p.images[0]} alt={p.name} fill sizes="280px" className="object-cover" />
@@ -82,6 +82,10 @@ export default function ComparePage() {
                             <Heart size={16} />
                           </button>
                         </div>
+                        <button onClick={() => toggleCompare(p)}
+                          className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-sm border border-ink-100 bg-white text-sm font-medium text-ink-700 transition hover:border-danger-500 hover:text-danger-500">
+                          <X size={14} /> Remove
+                        </button>
                       </div>
                     </th>
                   ))}
